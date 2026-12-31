@@ -8,7 +8,7 @@
   "scripts": {
     "test": "node --test 'test/*.test.ts'",
     "typecheck": "tsc --noEmit",
-    "simular": "node scripts/simular.ts"
+    "simulate": "node scripts/simulate.ts"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
