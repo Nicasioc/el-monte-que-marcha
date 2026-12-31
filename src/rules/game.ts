@@ -3,7 +3,7 @@ import { CONFIG } from './config.ts';
 import { computeResult, areNeighbours } from './scoring.ts';
 import { TEAMS } from './types.ts';
 import type {
-  Tree, Card, Weather, Team, Move, Game, PlayerView,
+  Tree, Card, Weather, Team, Move, Game, GameEvent, GameOptions, PlayerView,
 } from './types.ts';
 
 export class InvalidMove extends Error {}
@@ -36,7 +36,7 @@ function createWeatherDeck(rng: number): { deck: Weather[]; rng: number } {
   return { deck: order.reverse(), rng };
 }
 
-export function createGame(names: string[], seed: number, options: { winter?: boolean; weather?: boolean } = {}): Game {
+export function createGame(names: string[], seed: number, options: GameOptions = {}): Game {
   if (options.winter && options.weather) throw new InvalidMove('The weather deck already has its own Winter.');
   if (names.length !== 2 && names.length !== 4) {
     throw new InvalidMove('The game is for 2 or 4 players.');
@@ -141,8 +141,11 @@ function changeWeather(p: Game): void {
   }
 }
 
+/** What a move needs to change the board: only what everyone can see. */
+type Table = { board: Tree[]; weather: { card: Weather | null } | null };
+
 /** Trees the wind can burn along with the chosen one. */
-const windReach = (p: Game | PlayerView, a: Tree): Tree[] =>
+const windReach = (p: Table, a: Tree): Tree[] =>
   p.weather?.card === 'wind' ? p.board.filter((b) => !b.burnt && areNeighbours(a, b)) : [];
 
 function findTree(p: { board: Tree[] }, id: string): Tree {
@@ -166,19 +169,23 @@ export function freeSpots(board: Tree[]): { x: number; y: number }[] {
   return [...free.values()];
 }
 
-/** Applies a move and returns the new game; the original does not change. */
-export function play(game: Game, player: number, move: Move): Game {
-  if (game.phase === 'end') throw new InvalidMove('The game is over.');
-  if (player !== game.turn) throw new InvalidMove('It is not your turn.');
-  const p = structuredClone(game);
-
-  const { hand } = p.players[player]!;
+/** The card a move uses, once it is known that this player can use it now. */
+function cardToPlay(p: Game | PlayerView, player: number, hand: Card[], move: Move): Card {
+  if (p.phase === 'end') throw new InvalidMove('The game is over.');
+  if (player !== p.turn) throw new InvalidMove('It is not your turn.');
   const card = hand.find((c) => c.id === move.card);
   if (!card) throw new InvalidMove('You do not have that card.');
   if (move.type !== 'discard' && card.type !== move.type) {
     throw new InvalidMove('That card cannot do that.');
   }
+  if (move.type === 'discard' && legalMoves(p).some((j) => j.type !== 'discard')) {
+    throw new InvalidMove('You still have cards to play.');
+  }
+  return card;
+}
 
+/** Changes the board in place and returns what happened. */
+function applyToBoard(p: Table, player: number, card: Card, move: Move): GameEvent {
   const weather = p.weather?.card;
   switch (move.type) {
     case 'tree': {
@@ -188,16 +195,14 @@ export function play(game: Game, player: number, move: Move): Game {
       }
       if (card.type !== 'tree') throw new InvalidMove('That card is not a tree.');
       p.board.push({ card, x, y, waterings: 0, pests: 0, burnt: false });
-      p.events.push({ type: 'planted', player, card: card.id, x, y });
-      break;
+      return { type: 'planted', player, card: card.id, x, y };
     }
     case 'water':
     case 'pest': {
       const tree = findTree(p, move.tree);
       if (move.type === 'water') tree.waterings += weather === 'rain' ? 2 : weather === 'drought' ? 0 : 1;
       else tree.pests += weather === 'heat' ? 2 : 1;
-      p.events.push({ type: move.type, player, tree: move.tree });
-      break;
+      return { type: move.type, player, tree: move.tree };
     }
     case 'fire': {
       const tree = findTree(p, move.tree);
@@ -209,8 +214,7 @@ export function play(game: Game, player: number, move: Move): Game {
       }
       tree.burnt = true;
       if (other) other.burnt = true;
-      p.events.push({ type: 'fire', player, tree: move.tree, ...(other && { other: other.card.id }) });
-      break;
+      return { type: 'fire', player, tree: move.tree, ...(other && { other: other.card.id }) };
     }
     case 'transplant': {
       if (weather === 'mud') throw new InvalidMove('You cannot transplant in the mud.');
@@ -219,19 +223,35 @@ export function play(game: Game, player: number, move: Move): Game {
       if (!areNeighbours(a, b)) throw new InvalidMove('The two trees must be adjacent.');
       [a.x, b.x] = [b.x, a.x];
       [a.y, b.y] = [b.y, a.y];
-      p.events.push({ type: 'transplant', player, a: move.a, b: move.b });
-      break;
+      return { type: 'transplant', player, a: move.a, b: move.b };
     }
     case 'discard':
-      if (legalMoves(game).some((j) => j.type !== 'discard')) {
-        throw new InvalidMove('You still have cards to play.');
-      }
-      p.events.push({ type: 'discarded', player });
-      break;
+      return { type: 'discarded', player };
   }
+}
+
+/** Applies a move and returns the new game; the original does not change. */
+export function play(game: Game, player: number, move: Move): Game {
+  const p = structuredClone(game);
+  const hand = p.players[player]?.hand ?? [];
+  const card = cardToPlay(p, player, hand, move);
+  p.events.push(applyToBoard(p, player, card, move));
   hand.splice(hand.indexOf(card), 1);
   passTurn(p);
   return p;
+}
+
+/** The board as it would look after a move, worked out only from what that player sees. */
+export function boardAfter(v: PlayerView, move: Move): Tree[] {
+  const p: Table = structuredClone({ board: v.board, weather: v.weather });
+  applyToBoard(p, v.me, cardToPlay(v, v.me, v.myHand, move), move);
+  return p.board;
+}
+
+/** The last move and everything it caused. Before the first move, whatever happened in the deal. */
+export function lastMoveEvents(events: GameEvent[]): GameEvent[] {
+  const moves: GameEvent['type'][] = ['planted', 'water', 'pest', 'fire', 'transplant', 'discarded'];
+  return events.slice(Math.max(0, events.findLastIndex((e) => moves.includes(e.type))));
 }
 
 /** Legal moves for the player in turn. Takes the game or that player's view. */

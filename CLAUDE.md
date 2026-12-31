@@ -24,7 +24,10 @@ npm run simulate    # automatic games to check the balance: [games] [winter|weat
 - `src/rules`: the rules, with no screen code. `play` takes a game and returns a new one without changing the original.
   The state is plain JSON and includes the random generator, so a seed always gives the same game.
 - `src/rules/config.ts`: every number that affects the balance.
-- `src/web`: the board. It draws from `viewFor`, which leaves out other players' hands and teams and the deck order.
+- `src/session`: what sits between the screen and a game. A `Session` gives the current view, takes moves and tells
+  when something changes. `local.ts` runs the game on this phone and saves it; online play or bots go here too.
+- `src/web`: the board. It only knows a `Session` and its `PlayerView`, which leaves out other players' hands and teams
+  and the deck order. It never touches a `Game`: previews come from `boardAfter`, which works from the view.
 - `.github/workflows/pages.yml`: checks every pull request and publishes `main` to GitHub Pages. The site lives in a
   subfolder, so asset paths have to stay relative.
 
@@ -35,6 +38,8 @@ npm run simulate    # automatic games to check the balance: [games] [winter|weat
 - Tokens travel with a transplanted tree and have no effect on a burnt one.
 - A player discards only when no card in hand can be played.
 - Equal points and equal trees is a tie.
+- A saved game outlives the version that wrote it. If the shape of `Game` changes, keep old saves readable;
+  `resumeLocal` drops the ones that are not.
 - **Variants** are off by default and cannot be combined; they are the `winter` and `weather` options of `createGame`.
   - `winter`: with 4 players, hands start with 2 cards instead of 3.
   - `weather`: 8 cards. Frost comes among the first 3 and Winter in place 4, 5 or 6. Frost acts once, replacing the

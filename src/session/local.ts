@@ -1,0 +1,69 @@
+import { CONFIG, computeResult, createDeck, createGame, legalMoves, play, viewFor } from '../rules/index.ts';
+import type { Card, Game, GameOptions, PlayerView, Weather, WinterCard } from '../rules/index.ts';
+import type { Session } from './session.ts';
+import { slot } from './storage.ts';
+import type { Slot } from './storage.ts';
+
+const savedGame = slot<Game>('game');
+
+/** A game that runs on this phone, passed around: the one looking is always the player in turn. */
+function localSession(game: Game, store: Slot<Game>): Session {
+  const listeners = new Set<(view: PlayerView) => void>();
+  const view = () => viewFor(game, game.turn);
+  return {
+    view,
+    async play(move) {
+      game = play(game, game.turn, move);
+      store.save(game);
+      for (const listener of listeners) listener(view());
+    },
+    onChange(listener) {
+      listeners.add(listener);
+      return () => { listeners.delete(listener); };
+    },
+  };
+}
+
+export function startLocal(
+  names: string[],
+  options: GameOptions = {},
+  store = savedGame,
+  seed = crypto.getRandomValues(new Int32Array(1))[0]!,
+): Session {
+  const game = createGame(names, seed, options);
+  store.save(game);
+  return localSession(game, store);
+}
+
+/** The saved game, or nothing if there is none or this version cannot read it. */
+export function resumeLocal(store = savedGame): Session | null {
+  const game = store.load();
+  return game && isReadable(game) ? localSession(game, store) : null;
+}
+
+export const forgetLocal = (store = savedGame): void => store.save(null);
+
+/** Whether this version understands a saved game: its shape, its cards and its weather. */
+function isReadable(game: Game): boolean {
+  try {
+    const known = new Map(createDeck().map((c) => [c.id, c]));
+    const cards = [...game.players.flatMap((j) => j.hand), ...game.board.map((a) => a.card), ...game.deck];
+    const isKnown = (c: Card | WinterCard) => {
+      if (c.type === 'winter') return true;
+      const same = known.get(c.id);
+      return same?.type === c.type && (c.type !== 'tree' || (same.type === 'tree' && same.team === c.team && same.value === c.value));
+    };
+    const weathers: Weather[] = [...CONFIG.weather.common, 'frost', 'winter'];
+    const { deck, card } = game.weather ?? { deck: [], card: null };
+    const { forests } = computeResult(game.board);
+    legalMoves(game);
+    viewFor(game, game.turn);
+    return Array.isArray(game.events)
+      && cards.every(isKnown)
+      && [...deck, ...(card ? [card] : [])].every((w) => weathers.includes(w))
+      && Number.isFinite(forests.native.points + forests.exotic.points)
+      && (game.phase === 'play' || (game.phase === 'end' && !!game.result));
+  } catch {
+    return false;
+  }
+}
