@@ -1,6 +1,9 @@
 /** The board: an SVG that pans with one finger, zooms with two and recentres itself. */
 export type Bounds = { x0: number; y0: number; x1: number; y1: number };
 
+/** A square on the screen, in pixels. */
+export type Rect = { left: number; top: number; size: number };
+
 export const CELL = 100;
 const MIN_SCALE = 0.2;
 const MAX_SCALE = 2;
@@ -10,7 +13,10 @@ const COMFORTABLE_TAP = 60;
 /** Height of the notice shown over the board. */
 const TOP_MARGIN = 40;
 
-export function createBoard(onTap: (target: string) => void) {
+export type Board = ReturnType<typeof createBoard>;
+
+/** `onShift` is called when the board jumps, whether a finger moves it or the screen changes size. */
+export function createBoard(onTap: (target: string) => void, onShift: () => void) {
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   svg.setAttribute('class', 'board');
   svg.setAttribute('role', 'group');
@@ -22,8 +28,12 @@ export function createBoard(onTap: (target: string) => void) {
   let v = { x: 0, y: 0, k: 1 };
   let moved = false;
   let zoomedToTap = false;
+  /** Size of the screen area the board was last centred in. */
+  let size = '';
+  const currentSize = () => `${svg.clientWidth}x${svg.clientHeight}`;
 
   const apply = (smooth: boolean) => {
+    if (!smooth) onShift();
     g.classList.toggle('soft', smooth);
     svg.classList.toggle('moved', moved);
     g.style.transform = `translate(${v.x}px, ${v.y}px) scale(${v.k})`;
@@ -33,6 +43,7 @@ export function createBoard(onTap: (target: string) => void) {
     const { clientWidth: w } = svg;
     const h = svg.clientHeight - TOP_MARGIN;
     if (!w || h <= 0) return;
+    size = currentSize();
     moved = false;
     zoomedToTap = false;
     const width = (bounds.x1 - bounds.x0 + 1) * CELL;
@@ -125,18 +136,33 @@ export function createBoard(onTap: (target: string) => void) {
       onTap(t);
     }
   });
-  new ResizeObserver(() => { if (!moved) recenter(false); }).observe(svg);
+  new ResizeObserver(() => { if (!moved && currentSize() !== size) recenter(false); }).observe(svg);
 
   return {
     svg,
     recenter,
+    /** Where a spot ends up on the screen, even if the board is still gliding there. */
+    place({ x, y }: { x: number; y: number }): Rect {
+      const o = svg.getBoundingClientRect();
+      return { left: o.left + v.x + x * CELL * v.k, top: o.top + v.y + y * CELL * v.k, size: CELL * v.k };
+    },
+    tree: (id: string) => g.querySelector<SVGGElement>(`[data-tree="${id}"]`),
+    /** Recentres if one of these spots is out of sight. */
+    bringIntoView(spots: { x: number; y: number }[]) {
+      const k = v.k * CELL;
+      const isOut = (l: { x: number; y: number }) => {
+        const [x, y] = [v.x + l.x * k, v.y + l.y * k];
+        return x < 0 || y < 0 || x + k > svg.clientWidth || y + k > svg.clientHeight;
+      };
+      if (spots.some(isOut)) recenter();
+    },
     /** Shows the whole board again if a tap had zoomed in. */
     zoomBack() { if (zoomedToTap) recenter(); },
     draw(content: string, fresh: Bounds) {
       g.innerHTML = content;
       const change = JSON.stringify(fresh) !== JSON.stringify(bounds);
       bounds = fresh;
-      if (change && !moved) recenter();
+      if (!moved && (change || currentSize() !== size)) recenter();
     },
   };
 }

@@ -28,6 +28,8 @@ npm run simulate    # automatic games to check the balance: [games] [winter|weat
   when something changes. `local.ts` runs the game on this phone and saves it; online play or bots go here too.
 - `src/web`: the board. It only knows a `Session` and its `PlayerView`, which leaves out other players' hands and teams
   and the deck order. It never touches a `Game`: previews come from `boardAfter`, which works from the view.
+  `stage.ts` holds every animation and its timing: the board is drawn as it ends up and moving copies cover it meanwhile.
+  `steps.ts` splits a change into the things to show one at a time.
 - `.github/workflows/pages.yml`: checks every pull request and publishes `main` to GitHub Pages. The site lives in a
   subfolder, so asset paths have to stay relative.
 

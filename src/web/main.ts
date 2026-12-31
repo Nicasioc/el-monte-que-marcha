@@ -11,6 +11,9 @@ import type { Session } from '../session/session.ts';
 import { slot } from '../session/storage.ts';
 import { teamCardArt, definitions, treeArt, cardArt, weatherArt, winterArt, cardBack, svg } from './cards.ts';
 import { CELL, createBoard } from './board.ts';
+import type { Rect } from './board.ts';
+import { createStage } from './stage.ts';
+import { stepsBetween } from './steps.ts';
 
 const app = document.querySelector<HTMLDivElement>('#app')!;
 const rulesDialog = document.querySelector<HTMLDialogElement>('#rules')!;
@@ -52,8 +55,22 @@ let card: string | null = null;
 let marked: string[] = [];
 let proposal: Move | null = null;
 let covered = true;
+/** Changes still to be shown. They wait for the one on screen, so moves are seen one at a time. */
+let queue: { next: PlayerView; mine: boolean }[] = [];
+/** While something is being shown nobody can play. */
+let busy = false;
+/** The move being tried on the board and the board it was drawn on. */
+let tried: Move | null = null;
+let drawn: Tree[] = [];
+/** Whether the queue is being shown, even if nothing on screen has to be waited for. */
+let showingQueue = false;
+/** A confirmed move is on its way to the session. */
+let confirming = false;
+/** The next change is the move confirmed here, which was already shown while trying it. */
+let expectingMine = false;
 
-const board = createBoard(tap);
+const board = createBoard(tap, () => stage.skip());
+const stage = createStage(board);
 
 /** Moves the screen to a game, or to the home screen without one. */
 function enter(next: Session | null) {
@@ -62,17 +79,101 @@ function enter(next: Session | null) {
   view = next?.view() ?? null;
   stopListening = next?.onChange(update) ?? (() => {});
   covered = settings.hideHands;
+  queue = [];
+  stage.clear();
+  busy = showingQueue = expectingMine = false;
+  tried = null;
   clearSelection();
   draw();
 }
 
-function update(v: PlayerView) {
+function update(next: PlayerView) {
+  queue.push({ next, mine: expectingMine });
+  expectingMine = false;
+  if (!showingQueue) showQueue();
+}
+
+async function showQueue() {
+  const showing = session;
+  showingQueue = true;
+  for (let change; (change = queue.shift());) {
+    await show(change.next, change.mine);
+    if (session !== showing) return;
+  }
+  showingQueue = false;
+}
+
+/** Shows a change one step at a time: the move first and then what it caused. */
+async function show(next: PlayerView, mine: boolean) {
+  const showing = session;
+  const steps = view && stepsBetween(view, next);
   // Someone else is looking now: the phone changes hands.
-  if (v.me !== view?.me) covered = settings.hideHands;
-  view = v;
+  if (next.me !== view?.me) covered = settings.hideHands;
   clearSelection();
-  draw();
-  board.zoomBack();
+  tried = null;
+  if (!steps) {
+    view = next;
+    draw();
+    return;
+  }
+  busy = steps.length > 1 || !mine;
+  for (const step of steps) {
+    const { event } = step;
+    if (event.type === 'weather') {
+      const [name, effect] = WEATHER[event.weather];
+      const place = squareOf('.weather svg');
+      await stage.turnOver(weatherArt(event.weather), { name, effect }, place, event.weather === 'winter' ? null : place);
+    } else if (event.type === 'winter') {
+      await stage.turnOver(winterArt, { name: WEATHER.winter[0], effect: WEATHER.winter[1] }, squareOf('.deck svg'), null);
+    }
+    if (session !== showing) return;
+
+    const before = drawn;
+    // A discarded card leaves from the hand, which is about to change.
+    const from = mine ? squareOf('.cards [aria-pressed=true] svg') : null;
+    view = step.view;
+    if (event.type === 'end') busy = false;
+    draw();
+    board.zoomBack();
+    if (event.type === 'end') {
+      stage.finale(TEAMS.map((e) => next.result!.forests[e].trees), next.board.map((a) => a.card.id));
+      return;
+    }
+    if (event.type === 'weather' || event.type === 'winter' || event.type === 'hand-swap') continue;
+    const ids = treesIn(event);
+    const shown = !mine || event.type === 'discarded'
+      ? playTheirs(event, before, from)
+      : stage.settle(ids);
+    if (busy) await shown;
+    if (session !== showing) return;
+  }
+  if (busy) {
+    busy = false;
+    draw();
+  }
+}
+
+function playTheirs(event: Extract<GameEvent, { player: number }>, before: Tree[], from: Rect | null) {
+  board.bringIntoView(drawn.filter((a) => treesIn(event).includes(a.card.id)));
+  return stage.play(event, before, drawn, from ?? squareOf(`.players li:nth-child(${event.player + 1})`), true);
+}
+
+const treesIn = (e: GameEvent | Move): string[] => {
+  switch (e.type) {
+    case 'tree': case 'planted': return [e.card];
+    case 'water': case 'pest': return [e.tree];
+    case 'fire': return e.other ? [e.tree, e.other] : [e.tree];
+    case 'transplant': return [e.a, e.b];
+    default: return [];
+  }
+};
+
+/** The square in the middle of something on the page. */
+function squareOf(selector: string): Rect | null {
+  const r = app.querySelector(selector)?.getBoundingClientRect();
+  if (!r) return null;
+  const size = Math.min(r.width, r.height);
+  return { left: r.left + (r.width - size) / 2, top: r.top + (r.height - size) / 2, size };
 }
 
 function start() {
@@ -88,18 +189,22 @@ function clearSelection() {
 }
 
 async function confirmMove() {
-  if (!session || !proposal) return;
+  if (!session || !proposal || confirming) return;
   const move = proposal;
-  clearSelection();
+  confirming = expectingMine = true;
   try {
     await session.play(move);
   } catch (e) {
+    clearSelection();
     draw();
     if (!(e instanceof InvalidMove)) throw e;
+  } finally {
+    confirming = expectingMine = false;
   }
 }
 
 function selectCard(id: string) {
+  if (busy) return;
   const another = card !== id;
   clearSelection();
   if (another && view) {
@@ -113,7 +218,7 @@ function selectCard(id: string) {
 
 /** A tap on a free spot (`x,y`) or on a tree (its id). */
 function tap(target: string) {
-  if (!view || covered || view.phase === 'end') return;
+  if (!view || busy || covered || view.phase === 'end') return;
   const possible = legalMoves(view);
 
   const mine = possible.filter((j) => 'card' in j && j.card === card);
@@ -161,21 +266,47 @@ function draw() {
   if (!app.querySelector('.game')) {
     app.innerHTML = `<main class="game"><header></header><section class="field"><p class="notice" role="status"></p>
       <button class="recenter" type="button">Centrar</button></section><section class="hand"></section></main>`;
-    app.querySelector('.field')!.prepend(board.svg);
+    app.querySelector('.field')!.prepend(board.svg, stage.field);
   }
+  const before = drawn;
+  const changed = proposal !== tried;
+  const back = changed ? tried : null;
+  // Where things are now, even halfway: that is where they leave from.
+  const now = (id: string): Rect | null => {
+    const tree = before.find((a) => a.card.id === id);
+    return stage.where(id) ?? (tree ? board.place(tree) : null);
+  };
+  const leaving = back ? treesIn(back).map(now) : [];
+  const jumps = back?.type === 'tree' && proposal?.type === 'tree' && back.card === proposal.card;
+  const origin = jumps ? leaving[0]! : proposal && squareOf(`[data-card="${proposal.card}"] svg`);
+  stage.clear();
   const preview = proposal ? boardAfter(v, proposal) : v.board;
-  const news = lastMoveEvents(v.events);
   app.querySelector('header')!.innerHTML = header(v, preview);
-  app.querySelector('.notice')!.textContent = news.map((e) => narrate(e, v)).filter(Boolean).join(' ')
+  app.querySelector('.notice')!.textContent = lastMoveEvents(v.events).map((e) => narrate(e, v)).filter(Boolean).join(' ')
     + (v.winter && v.phase !== 'end' && v.cardsInDeck <= CONFIG.lastCardsWithWinter ? ' El Invierno puede salir en cualquier momento.' : '');
   app.querySelector('.hand')!.innerHTML = panel(v);
-  drawBoard(v, preview, news);
+  drawBoard(v, preview);
+  drawn = preview;
+  tried = proposal;
+  if (!changed) return;
+  if (proposal) stage.play(proposal, before, preview, origin, false);
+  else if (back) {
+    const used = v.myHand.find((c) => c.id === back.card);
+    if (used) stage.undo(back, cardArt(used), leaving.filter((r) => r !== null), preview, squareOf(`[data-card="${used.id}"] svg`));
+  }
+}
+
+/** Whoever is marked as playing: while a move is being shown, the player who made it. */
+function activePlayer(v: PlayerView): number {
+  const [move] = lastMoveEvents(v.events);
+  return busy && move && 'player' in move ? move.player : v.turn;
 }
 
 function header(v: PlayerView, trees: Tree[]): string {
   const { forests } = computeResult(trees);
+  const active = activePlayer(v);
   return `<ul class="players">${v.players.map((j, i) =>
-    `<li${i === v.turn && v.phase !== 'end' ? ' class="active" aria-current="true"' : ''}><b>${html(j.name)}</b><span>${j.cards} ${j.cards === 1 ? 'carta' : 'cartas'}</span></li>`).join('')}</ul>
+    `<li${i === active && v.phase !== 'end' ? ' class="active" aria-current="true"' : ''}><b>${html(j.name)}</b><span>${j.cards} ${j.cards === 1 ? 'carta' : 'cartas'}</span></li>`).join('')}</ul>
     <div class="score">
       <p class="native"><span>Nativas</span><b>${forests.native.points}</b></p>
       <p class="exotic"><b>${forests.exotic.points}</b><span>Exóticas</span></p>
@@ -225,6 +356,9 @@ function panel(v: PlayerView): string {
       <p>${byTrees ? 'Empataron en puntos y ganó el monte con más árboles. ' : ''}Nativas: ${team('native')}. Exóticas: ${team('exotic')}.</p>
       <div class="buttons"><button class="primary" data-action="again">Jugar otra vez</button><button class="soft" data-action="home">Cambiar jugadores</button></div>`;
   }
+  if (busy && covered) {
+    return `<h2>Jugó ${html(v.players[activePlayer(v)]!.name)}</h2><p>Tocá la mesa para adelantar.</p>`;
+  }
   const name = html(v.players[v.me]!.name);
   if (covered) {
     return `<h2>Le toca a ${name}</h2><p>Pasale el teléfono. Nadie más tiene que mirar.</p>
@@ -232,11 +366,11 @@ function panel(v: PlayerView): string {
   }
   return `<div class="turn"><h2>${name}</h2><p class="team ${v.myTeam}">Sos de las ${TEAM_NAME[v.myTeam]}</p></div>
     <div class="cards" style="--n:${Math.max(4, v.myHand.length)}">${v.myHand.map((c) =>
-      `<button type="button" data-card="${c.id}" aria-pressed="${c.id === card}"${isDisabled(c, v) ? ' class="disabled"' : ''}>${svg(cardArt(c))}<span>${
+      `<button type="button" data-card="${c.id}" aria-pressed="${c.id === card}" class="${isDisabled(c, v) ? 'disabled' : ''}${c.id === card && proposal && proposal.type !== 'discard' ? ' away' : ''}">${svg(cardArt(c))}<span>${
         c.type === 'tree' ? `${c.team === 'native' ? 'Nativo' : 'Exótico'}<span class="sr-only"> de ${c.value}</span>` : CARD_NAME[c.type] + boost(c, v)}</span></button>`).join('')}</div>
     <div class="action">${proposal
       ? `<button class="primary" data-action="confirm">${proposal.type === 'fire' && proposal.other ? 'Quemar los dos' : MOVE_LABEL[proposal.type]}</button>`
-      : `<p>${hint(v)}</p>`}</div>`;
+      : `<p>${busy ? 'Tocá la mesa para adelantar.' : hint(v)}</p>`}</div>`;
 }
 
 /** Cards that are useless in the current weather. */
@@ -267,8 +401,8 @@ function hint(v: PlayerView): string {
   }
 }
 
-function drawBoard(v: PlayerView, trees: Tree[], news: GameEvent[]) {
-  const active = !covered && v.phase !== 'end';
+function drawBoard(v: PlayerView, trees: Tree[]) {
+  const active = !busy && !covered && v.phase !== 'end';
   const type = v.myHand.find((c) => c.id === card)?.type;
   const eligible = new Set<string>();
   const wind = v.weather?.card === 'wind' && type === 'fire';
@@ -286,17 +420,14 @@ function drawBoard(v: PlayerView, trees: Tree[], news: GameEvent[]) {
   if (proposal && 'tree' in proposal) chosen.add(proposal.tree);
   if (proposal?.type === 'tree') chosen.add(proposal.card);
 
-  const fresh = new Set(proposal ? [] : news.flatMap((e) =>
-    e.type === 'planted' ? [e.card] : e.type === 'fire' && e.other ? [e.tree, e.other] : 'tree' in e ? [e.tree] : e.type === 'transplant' ? [e.a, e.b] : []));
   const best = v.result && new Set(TEAMS.flatMap((e) => v.result!.forests[e].trees));
 
   const cards = trees.map((a) => {
     const id = a.card.id;
-    const cls = ['card', eligible.has(id) && 'eligible', chosen.has(id) && 'chosen', fresh.has(id) && 'new',
-      best && !best.has(id) && 'faded'].filter(Boolean).join(' ');
+    const cls = ['card', eligible.has(id) && 'eligible', chosen.has(id) && 'chosen', best && !best.has(id) && 'faded'].filter(Boolean).join(' ');
     const label = `${a.card.team === 'native' ? 'Nativo' : 'Exótico'}, fuerza ${strength(a)}${a.burnt ? ', quemado' : ''}`;
     const button = eligible.has(id) ? ` data-target="${id}" role="button" tabindex="0"` : ' role="img"';
-    return `<g transform="translate(${a.x * CELL} ${a.y * CELL}) scale(1.006)"><g class="${cls}"${button} aria-label="${label}">
+    return `<g data-tree="${id}" transform="translate(${a.x * CELL} ${a.y * CELL}) scale(1.006)"><g class="${cls}"${button} aria-label="${label}">
       ${treeArt(a)}<rect class="ring backing" x="5" y="5" width="90" height="90" rx="4"/><rect class="ring" x="5" y="5" width="90" height="90" rx="4"/></g></g>`;
   }).join('');
 
@@ -348,6 +479,15 @@ app.addEventListener('input', (e) => {
     settings.names[Number(t.id.slice('name-'.length))] = t.value;
   }
   settingsSlot.save(settings);
+});
+// Touching the board while something is being shown jumps to its end, and does nothing else.
+app.addEventListener('pointerdown', (e) => {
+  if (!busy || !(e.target as Element).closest('.field')) return;
+  e.stopPropagation();
+  stage.skip();
+}, { capture: true });
+document.addEventListener('keydown', (e) => {
+  if (busy && e.key === 'Escape') stage.skip();
 });
 app.addEventListener('submit', (e) => {
   e.preventDefault();

@@ -73,8 +73,17 @@ header { background: var(--deep); }
 .eligible .backing { stroke: var(--ink); stroke-width: 7; stroke-dasharray: none; }
 .chosen .ring { stroke: #fff; stroke-width: 7; stroke-dasharray: none; }
 .chosen .backing { stroke: var(--ink); stroke-width: 12; }
-.new { animation: sprout .45s ease-out; }
-@keyframes sprout { from { transform: scale(.4); opacity: 0; } 70% { transform: scale(1.07); opacity: 1; } }
+.stage, .stage div, .stage i, .stage b { position: absolute; }
+.stage { inset: 0; overflow: hidden; pointer-events: none; }
+.stage.screen { position: fixed; z-index: 1; }
+.stage i, .stage b { inset: 0; }
+.stage svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.flying svg { border-radius: 6px; overflow: hidden; box-shadow: 0 6px 14px rgb(20 22 15 / .4); }
+.two-sided i { backface-visibility: hidden; }
+.walker svg { border-radius: 8%; overflow: hidden; }
+.stage .veil { inset: 0; background: rgb(20 22 15 / .72); }
+.veil p { position: absolute; left: 16px; right: 16px; text-align: center; text-wrap: balance; }
+.veil b { position: static; font-size: 22px; }
 .chip rect { stroke: #fff; stroke-width: 3; }
 .chip text { fill: #fff; font-family: "Baloo 2", "Arial Rounded MT Bold", system-ui, sans-serif; font-weight: 800; text-anchor: middle; }
 .chip.water rect { fill: #1f6fb2; }
@@ -103,6 +112,7 @@ header { background: var(--deep); }
 .cards [aria-pressed=true] { color: #fff; font-weight: 600; }
 .cards [aria-pressed=true] svg { box-shadow: 0 0 0 3px var(--deep), 0 0 0 7px #fff; }
 .cards .disabled svg { opacity: .4; }
+.cards .away svg { opacity: .25; }
 .action { min-height: 46px; display: grid; align-items: center; text-align: center; }
 
 .arrival { display: flex; gap: 12px; align-items: center; }
@@ -172,6 +182,5 @@ dialog form { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
   .action { position: sticky; bottom: 0; background: var(--deep); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .new { animation: none; }
   .board > .soft { transition: none; }
 }
