@@ -16,7 +16,7 @@ const TOP_MARGIN = 40;
 export type Board = ReturnType<typeof createBoard>;
 
 /** `onShift` is called when the board jumps, whether a finger moves it or the screen changes size. */
-export function createBoard(onTap: (target: string) => void, onShift: () => void) {
+export function createBoard(onTap: (target: string) => void, onShift: () => void = () => {}) {
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   svg.setAttribute('class', 'board');
   svg.setAttribute('role', 'group');

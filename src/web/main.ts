@@ -3,13 +3,13 @@ import '@fontsource/archivo/latin-400.css';
 import '@fontsource/archivo/latin-600.css';
 import './style.css';
 import {
-  CONFIG, InvalidMove, TEAMS, computeResult, strength, legalMoves, boardAfter, freeSpots, areNeighbours, lastMoveEvents,
+  CONFIG, InvalidMove, TEAMS, computeResult, legalMoves, boardAfter, freeSpots, areNeighbours, lastMoveEvents,
 } from '../rules/index.ts';
-import type { Tree, Card, Weather, Team, GameEvent, Move, PlayerView } from '../rules/index.ts';
+import type { Tree, Weather, Team, GameEvent, Move, PlayerView } from '../rules/index.ts';
 import { forgetLocal, resumeLocal, startLocal } from '../session/local.ts';
 import type { Session } from '../session/session.ts';
 import { slot } from '../session/storage.ts';
-import { teamCardArt, definitions, treeArt, cardArt, weatherArt, winterArt, cardBack, svg } from './cards.ts';
+import { teamCardArt, boardSpot, boardTree, cardArt, definitions, handCard, weatherArt, winterArt, cardBack, svg } from './cards.ts';
 import { CELL, createBoard } from './board.ts';
 import type { Rect } from './board.ts';
 import { createStage } from './stage.ts';
@@ -21,9 +21,6 @@ document.body.insertAdjacentHTML('afterbegin', definitions);
 
 const html = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
 const TEAM_NAME: Record<Team, string> = { native: 'nativas', exotic: 'exóticas' };
-const CARD_NAME: Record<Card['type'], string> = {
-  tree: 'Árbol', water: 'Riego', pest: 'Plaga', transplant: 'Trasplante', fire: 'Incendio',
-};
 
 const WEATHER: Record<Weather, [name: string, effect: string]> = {
   sun: ['Sol', 'No cambia nada.'],
@@ -366,18 +363,11 @@ function panel(v: PlayerView): string {
   }
   return `<div class="turn"><h2>${name}</h2><p class="team ${v.myTeam}">Sos de las ${TEAM_NAME[v.myTeam]}</p></div>
     <div class="cards" style="--n:${Math.max(4, v.myHand.length)}">${v.myHand.map((c) =>
-      `<button type="button" data-card="${c.id}" aria-pressed="${c.id === card}" class="${isDisabled(c, v) ? 'disabled' : ''}${c.id === card && proposal && proposal.type !== 'discard' ? ' away' : ''}">${svg(cardArt(c))}<span>${
-        c.type === 'tree' ? `${c.team === 'native' ? 'Nativo' : 'Exótico'}<span class="sr-only"> de ${c.value}</span>` : CARD_NAME[c.type] + boost(c, v)}</span></button>`).join('')}</div>
+      handCard(c, c.id === card, v.weather?.card, c.id === card && !!proposal && proposal.type !== 'discard')).join('')}</div>
     <div class="action">${proposal
       ? `<button class="primary" data-action="confirm">${proposal.type === 'fire' && proposal.other ? 'Quemar los dos' : MOVE_LABEL[proposal.type]}</button>`
       : `<p>${busy ? 'Tocá la mesa para adelantar.' : hint(v)}</p>`}</div>`;
 }
-
-/** Cards that are useless in the current weather. */
-const isDisabled = (c: Card, v: PlayerView) =>
-  (c.type === 'water' && v.weather?.card === 'drought') || (c.type === 'transplant' && v.weather?.card === 'mud');
-const boost = (c: Card, v: PlayerView) =>
-  c.type === 'water' && v.weather?.card === 'rain' ? ' +2' : c.type === 'pest' && v.weather?.card === 'heat' ? ' −2' : '';
 
 const MOVE_LABEL: Record<Move['type'], string> = {
   tree: 'Plantar acá', water: 'Regar este árbol', pest: 'Echarle la plaga', transplant: 'Cambiarlos de lugar',
@@ -424,16 +414,11 @@ function drawBoard(v: PlayerView, trees: Tree[]) {
 
   const cards = trees.map((a) => {
     const id = a.card.id;
-    const cls = ['card', eligible.has(id) && 'eligible', chosen.has(id) && 'chosen', best && !best.has(id) && 'faded'].filter(Boolean).join(' ');
-    const label = `${a.card.team === 'native' ? 'Nativo' : 'Exótico'}, fuerza ${strength(a)}${a.burnt ? ', quemado' : ''}`;
-    const button = eligible.has(id) ? ` data-target="${id}" role="button" tabindex="0"` : ' role="img"';
-    return `<g data-tree="${id}" transform="translate(${a.x * CELL} ${a.y * CELL}) scale(1.006)"><g class="${cls}"${button} aria-label="${label}">
-      ${treeArt(a)}<rect class="ring backing" x="5" y="5" width="90" height="90" rx="4"/><rect class="ring" x="5" y="5" width="90" height="90" rx="4"/></g></g>`;
+    return boardTree(a, { eligible: eligible.has(id), chosen: chosen.has(id), faded: !!best && !best.has(id) });
   }).join('');
 
   const spots = active && type === 'tree'
-    ? freeSpots(v.board).filter((l) => !trees.some((a) => a.x === l.x && a.y === l.y)).map((l) =>
-      `<g class="spot" data-target="${l.x},${l.y}" role="button" tabindex="0" aria-label="Lugar libre, columna ${l.x}, fila ${l.y}" transform="translate(${l.x * CELL} ${l.y * CELL})"><rect x="8" y="8" width="84" height="84" rx="6"/><path d="M50 38V62M38 50H62"/></g>`).join('')
+    ? freeSpots(v.board).filter((l) => !trees.some((a) => a.x === l.x && a.y === l.y)).map(boardSpot).join('')
     : '';
 
   // The margin is always there, so the board does not jump when a card is selected.
