@@ -27,6 +27,7 @@ button {
   background: none; cursor: pointer; touch-action: manipulation;
 }
 :focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
+dialog :focus-visible { outline-color: var(--ink); }
 .primary { background: #fff; color: var(--ink); font-weight: 600; }
 .primary:active { background: #dfe6e1; }
 .soft { text-decoration: underline; text-underline-offset: 3px; }
@@ -74,6 +75,12 @@ header { background: var(--deep); }
 .chosen .backing { stroke: var(--ink); stroke-width: 12; }
 .new { animation: sprout .45s ease-out; }
 @keyframes sprout { from { transform: scale(.4); opacity: 0; } 70% { transform: scale(1.07); opacity: 1; } }
+.chip rect { stroke: #fff; stroke-width: 3; }
+.chip text { fill: #fff; font-family: "Baloo 2", "Arial Rounded MT Bold", system-ui, sans-serif; font-weight: 800; text-anchor: middle; }
+.chip.water rect { fill: #1f6fb2; }
+.chip.pest rect { fill: #7b3a8c; }
+.chip.total rect { fill: #fff; stroke: var(--ink); }
+.chip.total text { fill: var(--ink); }
 .spot { cursor: pointer; }
 .spot rect { fill: rgb(255 255 255 / .22); stroke: var(--ink); stroke-width: 2.5; stroke-dasharray: 8 6; }
 .spot path { stroke: var(--ink); stroke-width: 6; stroke-linecap: round; }
@@ -132,6 +139,11 @@ dialog::backdrop { background: rgb(20 22 15 / .6); }
 dialog h2 { font-size: 24px; }
 dialog p, dialog ul { margin-top: 12px; }
 dialog ul { padding-left: 20px; }
+dialog .primary { background: var(--deep); color: #fff; }
+dialog .primary:active { background: var(--raised); }
+dialog .danger { background: #a5281b; color: #fff; font-weight: 600; }
+#quit-question { margin-top: 18px; }
+#quit-question .buttons { margin-top: 12px; }
 dialog form { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
 
 @media (min-width: 760px) {
@@ -140,6 +152,24 @@ dialog form { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
 @media (max-height: 620px) {
   .hand { min-height: 0; padding-top: 8px; gap: 6px; }
   .cards { max-width: 330px; }
+}
+/* A phone lying on its side: the board on the left, the rest in a column on the right. */
+@media (orientation: landscape) and (max-height: 540px) {
+  .home { grid-template: 100% / 1fr 1fr; }
+  .home .cover { position: sticky; top: 0; height: 100vh; }
+  .game { grid-template: auto auto minmax(0, 1fr) / minmax(0, 1fr) 300px; }
+  .game header { display: contents; }
+  .players li { padding: 3px 8px; }
+  .score { grid-column: 2; grid-row: 1; }
+  .score p { padding: 2px 8px; font-size: 13px; }
+  .help:not(.soft) { width: 40px; }
+  .weather { grid-column: 2; grid-row: 2; min-height: 0; font-size: 13px; }
+  .weather svg { width: 34px; }
+  .field { grid-column: 1; grid-row: 2 / 4; }
+  .hand { grid-column: 2; grid-row: 3; padding: 6px 12px; overflow-y: auto; justify-content: safe center; }
+  .hand h2 { font-size: 18px; }
+  .cards svg { margin-bottom: 2px; }
+  .action { position: sticky; bottom: 0; background: var(--deep); }
 }
 @media (prefers-reduced-motion: reduce) {
   .new { animation: none; }

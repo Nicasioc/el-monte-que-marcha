@@ -29,10 +29,14 @@
     <li><b>Calor:</b> la plaga resta 2.</li>
     <li><b>Viento:</b> el incendio quema también un árbol vecino, a elección de quien lo juega.</li>
     <li><b>Barro:</b> no se puede trasplantar.</li>
-    <li><b>Helada:</b> todos descartan los árboles de la mano y levantan la misma cantidad de cartas. Si el mazo no alcanza, conservan los que falten. Sale entre los primeros 3 climas.</li>
+    <li><b>Helada:</b> una sola vez, al salir, todos descartan los árboles de la mano y levantan la misma cantidad de cartas. Si el mazo no alcanza, conservan los que falten. Sale entre los primeros 3 climas.</li>
     <li><b>Invierno:</b> termina la partida. Puede ser el cuarto, el quinto o el sexto clima. Si antes se acaban las cartas, termina como siempre.</li>
   </ul>
-  <form method="dialog"><button class="primary">Volver</button><button id="quit" class="soft">Terminar esta partida</button></form>
+  <form method="dialog"><button class="primary">Volver</button><button id="quit" class="soft" type="button">Terminar esta partida</button></form>
+  <div id="quit-question" role="group" aria-labelledby="quit-text" hidden>
+    <p id="quit-text"><b>¿Terminar esta partida?</b> Se borra y no se puede recuperar.</p>
+    <div class="buttons"><button id="quit-cancel" type="button" class="primary">Seguir jugando</button><button id="quit-confirm" type="button" class="danger">Sí, terminarla</button></div>
+  </div>
 </dialog>
 <script type="module" src="/src/web/main.ts"></script>
 </body>

@@ -4,6 +4,9 @@ export type Bounds = { x0: number; y0: number; x1: number; y1: number };
 export const CELL = 100;
 const MIN_SCALE = 0.2;
 const MAX_SCALE = 2;
+/** Trees smaller than this on screen, in pixels, are hard to tap: the first tap zooms in to the comfortable size. */
+const MIN_TAP = 36;
+const COMFORTABLE_TAP = 60;
 /** Height of the notice shown over the board. */
 const TOP_MARGIN = 40;
 
@@ -18,6 +21,7 @@ export function createBoard(onTap: (target: string) => void) {
   let bounds: Bounds = { x0: 0, y0: 0, x1: 0, y1: 0 };
   let v = { x: 0, y: 0, k: 1 };
   let moved = false;
+  let zoomedToTap = false;
 
   const apply = (smooth: boolean) => {
     g.classList.toggle('soft', smooth);
@@ -30,6 +34,7 @@ export function createBoard(onTap: (target: string) => void) {
     const h = svg.clientHeight - TOP_MARGIN;
     if (!w || h <= 0) return;
     moved = false;
+    zoomedToTap = false;
     const width = (bounds.x1 - bounds.x0 + 1) * CELL;
     const height = (bounds.y1 - bounds.y0 + 1) * CELL;
     const k = Math.min(w / width, h / height, 1.25);
@@ -47,6 +52,18 @@ export function createBoard(onTap: (target: string) => void) {
     v = { k, x: px - (px - v.x) * r, y: py - (py - v.y) * r };
     moved = true;
     apply(false);
+  }
+
+  function zoomToTap(p: { x: number; y: number }) {
+    const k = COMFORTABLE_TAP / CELL;
+    v = {
+      k,
+      x: svg.clientWidth / 2 - ((p.x - v.x) / v.k) * k,
+      y: (TOP_MARGIN + svg.clientHeight) / 2 - ((p.y - v.y) / v.k) * k,
+    };
+    moved = true;
+    zoomedToTap = true;
+    apply(true);
   }
 
   const fingers = new Map<number, { x: number; y: number }>();
@@ -87,7 +104,10 @@ export function createBoard(onTap: (target: string) => void) {
   });
   svg.addEventListener('pointerup', (e) => {
     if (!fingers.delete(e.pointerId)) return;
-    if (fingers.size === 0 && travelled <= 8 && target) onTap(target);
+    if (fingers.size > 0 || travelled > 8) return;
+    const tooSmall = e.pointerType === 'touch' && v.k * CELL < MIN_TAP;
+    if (tooSmall && svg.querySelector('[data-target]')) zoomToTap(point(e));
+    else if (target) onTap(target);
   });
   svg.addEventListener('pointercancel', (e) => {
     fingers.delete(e.pointerId);
@@ -110,6 +130,8 @@ export function createBoard(onTap: (target: string) => void) {
   return {
     svg,
     recenter,
+    /** Shows the whole board again if a tap had zoomed in. */
+    zoomBack() { if (zoomedToTap) recenter(); },
     draw(content: string, fresh: Bounds) {
       g.innerHTML = content;
       const change = JSON.stringify(fresh) !== JSON.stringify(bounds);

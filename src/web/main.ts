@@ -26,7 +26,7 @@ const WEATHER: Record<Weather, [name: string, effect: string]> = {
   heat: ['Calor', 'La plaga resta 2.'],
   wind: ['Viento', 'El incendio quema también un árbol vecino.'],
   mud: ['Barro', 'No se puede trasplantar.'],
-  frost: ['Helada', 'Los árboles de la mano se cambian por cartas nuevas, hasta donde alcance el mazo.'],
+  frost: ['Helada', 'Ya se cambiaron los árboles de cada mano. No cambia nada más.'],
   winter: ['Invierno', 'Termina la partida.'],
 };
 
@@ -34,7 +34,8 @@ const WEATHER: Record<Weather, [name: string, effect: string]> = {
 const MODES = { normal: 'Ninguna', winter: 'Final sorpresa', weather: 'Mazo de clima' };
 type Mode = keyof typeof MODES;
 type Settings = { count: 2 | 4; names: string[]; hideHands: boolean; mode?: Mode };
-type Saved = { settings: Settings; game: Game | null };
+/** `newsFrom` is where the events of the last move start, to tell them again after a reload. */
+type Saved = { settings: Settings; game: Game | null; newsFrom?: number };
 const STORAGE_KEY = 'monte-que-marcha-2';
 const saved = ((): Saved => {
   try {
@@ -45,9 +46,10 @@ const saved = ((): Saved => {
 })();
 const { settings } = saved;
 let game = saved.game;
+let news: GameEvent[] = game?.events.slice(saved.newsFrom ?? game.events.length) ?? [];
 const save = () => {
   try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify({ settings, game }));
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ settings, game, newsFrom: (game?.events.length ?? 0) - news.length }));
   } catch { /* the game still works, it just is not saved */ }
 };
 
@@ -56,7 +58,6 @@ let card: string | null = null;
 let marked: string[] = [];
 let proposal: Move | null = null;
 let covered = settings.hideHands;
-let news: GameEvent[] = [];
 
 const board = createBoard(tap);
 
@@ -88,6 +89,7 @@ function confirmMove() {
   clearSelection();
   save();
   draw();
+  board.zoomBack();
 }
 
 function selectCard(id: string) {
@@ -351,7 +353,7 @@ app.addEventListener('click', (e) => {
   if (b.dataset.card) selectCard(b.dataset.card);
   else if (b.classList.contains('recenter')) board.recenter();
   else if (b.classList.contains('help')) {
-    quitButton.hidden = !game;
+    askToQuit(false);
     rulesDialog.showModal();
   }
   switch (b.dataset.action) {
@@ -365,7 +367,22 @@ app.addEventListener('click', (e) => {
   }
 });
 const quitButton = document.querySelector<HTMLButtonElement>('#quit')!;
-quitButton.addEventListener('click', quit);
+const quitQuestion = document.querySelector<HTMLElement>('#quit-question')!;
+/** Quitting deletes the game, so it is asked first. */
+function askToQuit(asking: boolean) {
+  quitButton.hidden = !game;
+  quitButton.form!.hidden = asking;
+  quitQuestion.hidden = !asking;
+}
+quitButton.addEventListener('click', () => {
+  askToQuit(true);
+  quitQuestion.querySelector('button')!.focus();
+});
+document.querySelector('#quit-cancel')!.addEventListener('click', () => askToQuit(false));
+document.querySelector('#quit-confirm')!.addEventListener('click', () => {
+  rulesDialog.close();
+  quit();
+});
 function quit() {
   game = null;
   news = [];

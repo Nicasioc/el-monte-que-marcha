@@ -1,4 +1,5 @@
 // The cards are the SVG files in the `cards` folder. To change a drawing, just replace its file.
+import { CONFIG, strength } from '../rules/index.ts';
 import type { Tree, Card, Weather, Team } from '../rules/index.ts';
 
 const files = import.meta.glob<string>('./cards/*.svg', { query: '?raw', import: 'default', eager: true });
@@ -20,16 +21,25 @@ const treeName = (team: Team, value: number) => `${team === 'native' ? 'native' 
 export const cardArt = (c: Card): string =>
   use(c.type === 'tree' ? treeName(c.team, c.value) : c.type);
 
-/** A tree on the board, with its tokens laid out from the bottom right corner. */
+/** A small label against the right edge of a card. */
+const chip = (kind: string, text: string, y: number, height: number) => {
+  const width = height * (text.length > 2 ? 1.55 : 1.15);
+  return `<g class="chip ${kind}"><rect x="${97 - width}" y="${y}" width="${width}" height="${height}" rx="${height / 2}"/><text x="${97 - width / 2}" y="${y + height * 0.76}" font-size="${height * 0.75}">${text}</text></g>`;
+};
+
+/** A tree on the board. Its tokens read as a sum: what water adds, what pest takes and what the tree is worth now. */
 export function treeArt(a: Tree): string {
   const card = use(treeName(a.card.team, a.card.value));
   if (a.burnt) {
     return `${card}<rect width="100" height="100" fill="#2a1d17" opacity=".62"/>${use('token-fire', 24, 24, 52)}`;
   }
-  const tokens = [...Array<string>(a.waterings).fill('token-water'), ...Array<string>(a.pests).fill('token-pest')];
-  // When there are many they overlap, to stay inside the card.
-  const step = Math.min(28, 56 / Math.max(1, tokens.length - 1));
-  return card + tokens.map((f, i) => use(f, 58 - i * step, 58, 40)).reverse().join('');
+  const { waterPoints, pestPoints } = CONFIG;
+  const chips: [kind: string, text: string][] = [];
+  if (a.pests) chips.push(['pest', `−${a.pests * pestPoints}`]);
+  if (a.waterings) chips.push(['water', `+${a.waterings * waterPoints}`]);
+  if (chips.length === 0) return card;
+  return card + chips.map(([kind, text], i) => chip(kind, text, 29 - i * 27, 28)).join('')
+    + chip('total', `=${strength(a)}`, 56, 41);
 }
 
 export const cardBack = use('back');
