@@ -1,0 +1,21 @@
+/* Only the layout of the page. How the cards look comes from the game's own stylesheet. */
+#gallery { max-width: 990px; margin: auto; padding: 16px 0; }
+#gallery > h1, #gallery > p, #gallery h2 { padding: 0 6px; }
+#gallery h2 { margin: 28px 0 10px; font-size: 24px; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fill, 185px); justify-content: center; gap: 14px 12px; padding: 10px 0; background: var(--table); color: var(--ink); }
+.tiles.wide { grid-template-columns: repeat(auto-fill, 220px); gap: 14px 24px; background: var(--deep); color: #fff; }
+.tile { display: grid; grid-template: auto 62px 58px / 120px 60px; gap: 0 5px; margin: 0; }
+.wide .tile { grid-template: auto 84px auto / 120px 60px; gap: 4px 18px; }
+.tile figcaption { grid-column: 1 / 3; padding-bottom: 4px; font-size: 13px; line-height: 1.3; }
+.tile mark { padding: 0 5px; border-radius: 4px; background: #fff; color: var(--ink); font-size: 12px; }
+.size > svg { display: block; width: 100%; }
+.s120 { grid-row: 2 / 4; width: 120px; }
+.s60 { width: 60px; }
+.s35 { width: 35px; align-self: end; }
+/* The hand never gets this small, so its names do not fit. */
+.s60 .cards span, .s35 .cards span { display: none; }
+/* Holds the entrance halfway, to see it still. */
+#gallery .new { animation-delay: -.15s; animation-play-state: paused; }
+/* As wide as the screen, and as tall as the board needs. */
+#gallery .field { height: calc(min(100vw, 990px) * 6 / 13 + 40px); margin-bottom: 12px; }
+#gallery .board { pointer-events: none; }
