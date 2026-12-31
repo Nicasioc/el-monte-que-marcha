@@ -1,43 +1,34 @@
 # El Monte que marcha
 
-Web version of a board game: native trees against exotic ones, for 2 or 4 players.
+A card game for 2 or 4 players: native trees against exotic ones. Each team plants, waters and moves trees to grow the
+strongest forest, and burns the other team's. The game is in Spanish.
 
-For now it is played on a single phone that is passed around. Online play is still to come.
+**[Play it in the browser](https://nicasioc.github.io/el-monte-que-marcha/)**, passing one phone around.
 
-Play it at https://nicasioc.github.io/el-monte-que-marcha/ (every merge to `main` updates it).
+## How to play
 
-The code is in English; the texts players read are in Spanish.
+Each player belongs to a team, natives or exotics, and keeps it secret. On your turn you draw a card and play one:
 
-- `src/rules`: the rules, with no screen code. Quantities and values live in `config.ts`.
-- `src/web`: the board. Each card is an SVG in `src/web/cards`.
+- **Tree** (worth 1 to 5): goes next to any tree on the table, not diagonally.
+- **Water:** a tree gains 1 point.
+- **Pest:** a tree loses 1 point, never going below 0.
+- **Transplant:** swaps two neighbouring trees.
+- **Fire:** burns a tree. It stays in place, but it is worth 0 and no longer connects the forest.
 
-## Development
+A forest is a group of trees of the same team that touch side to side. When all the cards have been played, each team
+counts its best forest, and the one with the most points wins. If they are equal, the one with more trees wins.
 
-Requires Node 22.18 or newer.
+### Variants
+
+- **Surprise ending:** the Winter card is hidden among the last 6 cards, and the game ends as soon as someone draws it.
+- **Weather deck:** the weather changes every 5 turns and alters the cards. With wind, for example, fire also burns a
+  neighbouring tree. The game ends when Winter arrives.
+
+## Run it locally
+
+You need Node 22.18 or newer.
 
 ```sh
 npm install
-npm run dev         # the board, in the browser
-npm run build       # static page in dist/
-npm test            # rules tests
-npm run typecheck
-npm run simulate    # automatic games to check the balance
+npm run dev
 ```
-
-## Rules the original rulebook left open
-
-- **Fire** (changes the original rule, where it triggered by itself and burned the strongest tree of each team): it is
-  kept in hand and played on any unburnt tree. The tree stays in place, is worth 0 and stops connecting the forest.
-- **2 players:** one player per team.
-- **Hand:** you choose among your four cards. If the opener has no trees, they swap their hand.
-- **Placement:** next to any tree, not diagonally, with no board limit.
-- **Water and pest:** they add up, never below 0, and travel with the tree when it is transplanted. They have no effect
-  on a burnt tree.
-- **Surprise ending (optional, on trial):** the Winter card goes among the last 6 cards of the deck and ends the game
-  when drawn. With 4 players you start with 2 cards instead of 3.
-- **Weather deck (optional, on trial):** 8 cards; one is turned over every 5 turns, and turns always alternate. Frost
-  comes up among the first 3, and Winter, which ends the game, in place 4, 5 or 6. In the frost, trees the deck cannot
-  replace are kept. It cannot be combined with the surprise ending.
-- **No legal move:** you discard a card.
-- **Ending:** each team's forest with the most points counts. On equal points the one with more trees wins; if that is
-  equal too, it is a tie.
