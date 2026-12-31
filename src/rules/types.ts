@@ -63,6 +63,9 @@ export type Game = {
   rng: number;
 };
 
+/** The variants. They cannot be combined. */
+export type GameOptions = { winter?: boolean; weather?: boolean };
+
 export type Move =
   | { type: 'tree'; card: string; x: number; y: number }
   | { type: 'water' | 'pest'; card: string; tree: string }

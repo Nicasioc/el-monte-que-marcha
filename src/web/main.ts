@@ -3,9 +3,12 @@ import '@fontsource/archivo/latin-400.css';
 import '@fontsource/archivo/latin-600.css';
 import './style.css';
 import {
-  CONFIG, TEAMS, computeResult, createGame, strength, legalMoves, play, freeSpots, areNeighbours, viewFor,
+  CONFIG, InvalidMove, TEAMS, computeResult, strength, legalMoves, boardAfter, freeSpots, areNeighbours, lastMoveEvents,
 } from '../rules/index.ts';
-import type { Tree, Card, Weather, Team, GameEvent, Move, Game, PlayerView } from '../rules/index.ts';
+import type { Tree, Card, Weather, Team, GameEvent, Move, PlayerView } from '../rules/index.ts';
+import { forgetLocal, resumeLocal, startLocal } from '../session/local.ts';
+import type { Session } from '../session/session.ts';
+import { slot } from '../session/storage.ts';
 import { teamCardArt, definitions, treeArt, cardArt, weatherArt, winterArt, cardBack, svg } from './cards.ts';
 import { CELL, createBoard } from './board.ts';
 
@@ -34,43 +37,47 @@ const WEATHER: Record<Weather, [name: string, effect: string]> = {
 const MODES = { normal: 'Ninguna', winter: 'Final sorpresa', weather: 'Mazo de clima' };
 type Mode = keyof typeof MODES;
 type Settings = { count: 2 | 4; names: string[]; hideHands: boolean; mode?: Mode };
-/** `newsFrom` is where the events of the last move start, to tell them again after a reload. */
-type Saved = { settings: Settings; game: Game | null; newsFrom?: number };
-const STORAGE_KEY = 'monte-que-marcha-2';
-const saved = ((): Saved => {
-  try {
-    const g = JSON.parse(localStorage.getItem(STORAGE_KEY) ?? '') as Saved;
-    if (g.settings.names.length === 4) return g;
-  } catch { /* nothing saved */ }
-  return { settings: { count: 4, names: ['', '', '', ''], hideHands: true }, game: null };
+const settingsSlot = slot<Settings>('settings');
+const settings = ((): Settings => {
+  const s = settingsSlot.load();
+  return s?.names?.length === 4 ? s : { count: 4, names: ['', '', '', ''], hideHands: true };
 })();
-const { settings } = saved;
-let game = saved.game;
-let news: GameEvent[] = game?.events.slice(saved.newsFrom ?? game.events.length) ?? [];
-const save = () => {
-  try {
-    localStorage.setItem(STORAGE_KEY, JSON.stringify({ settings, game, newsFrom: (game?.events.length ?? 0) - news.length }));
-  } catch { /* the game still works, it just is not saved */ }
-};
 
 // ---------- Screen state ----------
+let session: Session | null = null;
+/** The last thing the session let this screen see. */
+let view: PlayerView | null = null;
+let stopListening = () => {};
 let card: string | null = null;
 let marked: string[] = [];
 let proposal: Move | null = null;
-let covered = settings.hideHands;
+let covered = true;
 
 const board = createBoard(tap);
 
-function start() {
-  const names = settings.names.slice(0, settings.count).map((n, i) => n.trim() || `Jugador ${i + 1}`);
-  game = createGame(names, crypto.getRandomValues(new Int32Array(1))[0]!, {
-    winter: settings.mode === 'winter', weather: settings.mode === 'weather',
-  });
-  news = game.events;
+/** Moves the screen to a game, or to the home screen without one. */
+function enter(next: Session | null) {
+  stopListening();
+  session = next;
+  view = next?.view() ?? null;
+  stopListening = next?.onChange(update) ?? (() => {});
   covered = settings.hideHands;
   clearSelection();
-  save();
   draw();
+}
+
+function update(v: PlayerView) {
+  // Someone else is looking now: the phone changes hands.
+  if (v.me !== view?.me) covered = settings.hideHands;
+  view = v;
+  clearSelection();
+  draw();
+  board.zoomBack();
+}
+
+function start() {
+  const names = settings.names.slice(0, settings.count).map((n, i) => n.trim() || `Jugador ${i + 1}`);
+  enter(startLocal(names, { winter: settings.mode === 'winter', weather: settings.mode === 'weather' }));
   board.recenter(false);
 }
 
@@ -80,24 +87,24 @@ function clearSelection() {
   proposal = null;
 }
 
-function confirmMove() {
-  if (!game || !proposal) return;
-  const before = game;
-  game = play(before, before.turn, proposal);
-  news = game.events.slice(before.events.length);
-  if (game.turn !== before.turn) covered = settings.hideHands;
+async function confirmMove() {
+  if (!session || !proposal) return;
+  const move = proposal;
   clearSelection();
-  save();
-  draw();
-  board.zoomBack();
+  try {
+    await session.play(move);
+  } catch (e) {
+    draw();
+    if (!(e instanceof InvalidMove)) throw e;
+  }
 }
 
 function selectCard(id: string) {
   const another = card !== id;
   clearSelection();
-  if (another && game) {
+  if (another && view) {
     card = id;
-    const possible = legalMoves(game).filter((j) => 'card' in j && j.card === id);
+    const possible = legalMoves(view).filter((j) => 'card' in j && j.card === id);
     // Only one option, such as discarding or planting the first tree: it is ready to confirm.
     if (possible.length === 1) proposal = possible[0]!;
   }
@@ -106,8 +113,8 @@ function selectCard(id: string) {
 
 /** A tap on a free spot (`x,y`) or on a tree (its id). */
 function tap(target: string) {
-  if (!game || covered || game.phase === 'end') return;
-  const possible = legalMoves(game);
+  if (!view || covered || view.phase === 'end') return;
+  const possible = legalMoves(view);
 
   const mine = possible.filter((j) => 'card' in j && j.card === card);
   if (mine.some((j) => j.type === 'fire' && j.other)) {
@@ -146,7 +153,8 @@ function tap(target: string) {
 
 // ---------- Drawing ----------
 function draw() {
-  if (!game) {
+  const v = view;
+  if (!v) {
     drawHome();
     return;
   }
@@ -155,15 +163,13 @@ function draw() {
       <button class="recenter" type="button">Centrar</button></section><section class="hand"></section></main>`;
     app.querySelector('.field')!.prepend(board.svg);
   }
-  const v = viewFor(game, game.turn);
-  const preview = proposal && proposal.type !== 'discard'
-    ? play({ ...game, deck: [] }, game.turn, proposal).board
-    : v.board;
+  const preview = proposal ? boardAfter(v, proposal) : v.board;
+  const news = lastMoveEvents(v.events);
   app.querySelector('header')!.innerHTML = header(v, preview);
   app.querySelector('.notice')!.textContent = news.map((e) => narrate(e, v)).filter(Boolean).join(' ')
     + (v.winter && v.phase !== 'end' && v.cardsInDeck <= CONFIG.lastCardsWithWinter ? ' El Invierno puede salir en cualquier momento.' : '');
   app.querySelector('.hand')!.innerHTML = panel(v);
-  drawBoard(v, preview);
+  drawBoard(v, preview, news);
 }
 
 function header(v: PlayerView, trees: Tree[]): string {
@@ -219,7 +225,7 @@ function panel(v: PlayerView): string {
       <p>${byTrees ? 'Empataron en puntos y ganó el monte con más árboles. ' : ''}Nativas: ${team('native')}. Exóticas: ${team('exotic')}.</p>
       <div class="buttons"><button class="primary" data-action="again">Jugar otra vez</button><button class="soft" data-action="home">Cambiar jugadores</button></div>`;
   }
-  const name = html(v.players[v.turn]!.name);
+  const name = html(v.players[v.me]!.name);
   if (covered) {
     return `<h2>Le toca a ${name}</h2><p>Pasale el teléfono. Nadie más tiene que mirar.</p>
       <div class="buttons"><button class="primary" data-action="reveal">Ver mis cartas</button></div>`;
@@ -261,7 +267,7 @@ function hint(v: PlayerView): string {
   }
 }
 
-function drawBoard(v: PlayerView, trees: Tree[]) {
+function drawBoard(v: PlayerView, trees: Tree[], news: GameEvent[]) {
   const active = !covered && v.phase !== 'end';
   const type = v.myHand.find((c) => c.id === card)?.type;
   const eligible = new Set<string>();
@@ -341,7 +347,7 @@ app.addEventListener('input', (e) => {
   } else if (t.id.startsWith('name-')) {
     settings.names[Number(t.id.slice('name-'.length))] = t.value;
   }
-  save();
+  settingsSlot.save(settings);
 });
 app.addEventListener('submit', (e) => {
   e.preventDefault();
@@ -370,7 +376,7 @@ const quitButton = document.querySelector<HTMLButtonElement>('#quit')!;
 const quitQuestion = document.querySelector<HTMLElement>('#quit-question')!;
 /** Quitting deletes the game, so it is asked first. */
 function askToQuit(asking: boolean) {
-  quitButton.hidden = !game;
+  quitButton.hidden = !session;
   quitButton.form!.hidden = asking;
   quitQuestion.hidden = !asking;
 }
@@ -384,11 +390,8 @@ document.querySelector('#quit-confirm')!.addEventListener('click', () => {
   quit();
 });
 function quit() {
-  game = null;
-  news = [];
-  clearSelection();
-  save();
-  draw();
+  forgetLocal();
+  enter(null);
 }
 
-draw();
+enter(resumeLocal());
