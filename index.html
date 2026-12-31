@@ -1,0 +1,43 @@
+<!DOCTYPE html>
+<html lang="es-AR">
+<head>
+<meta charset="utf-8">
+<title>El Monte que marcha</title>
+<meta name="claude:search" content="Juego de cartas y mesa para 2 o 4 personas en un mismo teléfono: árboles nativos contra exóticos. Se plantan árboles, se riegan, se trasplantan y se queman para formar el monte más fuerte. Los montes se ven desde arriba, sobre una mesa de tierra que se mueve y se acerca con los dedos.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#1f3329">
+</head>
+<body>
+<div id="app"></div>
+<dialog id="rules" aria-labelledby="rules-title">
+  <h2 id="rules-title">Cómo se juega</h2>
+  <p>Ganás si tu equipo arma el monte más fuerte. Un monte es un grupo de árboles del mismo equipo que se tocan por los lados, no en diagonal. Solo cuenta el mejor de cada equipo.</p>
+  <p>En tu turno levantás una carta y jugás una. En la mano te tocan árboles de los dos equipos: a los ajenos conviene ubicarlos donde no sumen.</p>
+  <ul>
+    <li><b>Riego:</b> un árbol gana 1 punto.</li>
+    <li><b>Plaga:</b> un árbol pierde 1 punto.</li>
+    <li><b>Trasplante:</b> cambia de lugar dos árboles vecinos.</li>
+    <li><b>Incendio:</b> quema el árbol que elijas. Queda en su lugar, pero vale 0 y ya no une el monte: sirve para partirlo.</li>
+  </ul>
+  <p>Termina cuando se jugaron todas las cartas. Si hay empate en puntos, gana el monte con más árboles.</p>
+  <p><b>Final sorpresa (a prueba):</b> si lo activás al empezar, la carta Invierno va mezclada entre las últimas 6 del mazo. Cuando alguien la levanta, la partida termina en ese momento. De a 4 se arranca con 2 cartas en la mano, en vez de 3.</p>
+  <p><b>Mazo de clima (a prueba):</b> cada 5 turnos se da vuelta un clima, que vale para todos hasta el siguiente.</p>
+  <ul>
+    <li><b>Sol:</b> no cambia nada.</li>
+    <li><b>Lluvia:</b> el riego suma 2.</li>
+    <li><b>Sequía:</b> el riego no suma.</li>
+    <li><b>Calor:</b> la plaga resta 2.</li>
+    <li><b>Viento:</b> el incendio quema también un árbol vecino, a elección de quien lo juega.</li>
+    <li><b>Barro:</b> no se puede trasplantar.</li>
+    <li><b>Helada:</b> una sola vez, al salir, todos descartan los árboles de la mano y levantan la misma cantidad de cartas. Si el mazo no alcanza, conservan los que falten. Sale entre los primeros 3 climas.</li>
+    <li><b>Invierno:</b> termina la partida. Puede ser el cuarto, el quinto o el sexto clima. Si antes se acaban las cartas, termina como siempre.</li>
+  </ul>
+  <form method="dialog"><button class="primary">Volver</button><button id="quit" class="soft" type="button">Terminar esta partida</button></form>
+  <div id="quit-question" role="group" aria-labelledby="quit-text" hidden>
+    <p id="quit-text"><b>¿Terminar esta partida?</b> Se borra y no se puede recuperar.</p>
+    <div class="buttons"><button id="quit-cancel" type="button" class="primary">Seguir jugando</button><button id="quit-confirm" type="button" class="danger">Sí, terminarla</button></div>
+  </div>
+</dialog>
+<script type="module" src="/src/web/main.ts"></script>
+</body>
+</html>

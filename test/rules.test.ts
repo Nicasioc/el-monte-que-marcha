@@ -1,22 +1,21 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import {
-  computeResult, fireCandidates, createDeck, createGame, strength, legalMoves, play,
+  computeResult, createDeck, createGame, strength, legalMoves, play,
   InvalidMove, freeSpots, forests, viewFor,
 } from '../src/rules/index.ts';
-import type { Tree, Card, HandCard, Team, Game } from '../src/rules/index.ts';
+import type { Tree, Card, Weather, Team, Game } from '../src/rules/index.ts';
 
 let n = 0;
 const tree = (team: Team, value: number, x: number, y: number, extra: Partial<Tree> = {}): Tree => ({
   card: { id: `t${n++}`, type: 'tree', team, value }, x, y, waterings: 0, pests: 0, burnt: false, ...extra,
 });
-const actionCard = (type: 'water' | 'pest' | 'transplant'): HandCard => ({ id: `${type}-t${n++}`, type });
-const fire = (): Card => ({ id: `fire-t${n++}`, type: 'fire' });
+const actionCard = (type: 'water' | 'pest' | 'transplant' | 'fire'): Card => ({ id: `${type}-t${n++}`, type });
 
 /** Hand-made 2-player game; player 0 is in turn. The last card of the deck is the top one. */
-function setUp(board: Tree[], hand0: HandCard[], deck: Card[] = [], hand1: HandCard[] = [actionCard('water')]): Game {
+function setUp(board: Tree[], hand0: Card[], deck: Card[] = [], hand1: Card[] = [actionCard('water')]): Game {
   return {
-    phase: 'play', turn: 0, deck, board, fireOptions: null, events: [], result: null, rng: 1,
+    phase: 'play', turn: 0, winter: false, weather: null, deck, board, events: [], result: null, rng: 1,
     players: [
       { name: 'Ana', team: 'native', hand: hand0 },
       { name: 'Beto', team: 'exotic', hand: hand1 },
@@ -37,13 +36,12 @@ test('the deck has the 32 cards of the rulebook', () => {
   assert.equal(countCards((c) => c.type === 'fire'), 2);
 });
 
-test('deal: even teams, nobody gets a fire, and the opener can plant', () => {
+test('deal: even teams, and the opener can plant', () => {
   for (const count of [2, 4]) {
     for (let seed = 0; seed < 500; seed++) {
       const p = createGame(Array.from({ length: count }, (_, i) => `J${i}`), seed);
       assert.equal(p.players.filter((j) => j.team === 'native').length, count / 2);
       p.players.forEach((j, i) => assert.equal(j.hand.length, i === p.turn ? 4 : 3));
-      assert.equal(p.deck.filter((c) => c.type === 'fire').length, 2);
       assert.ok(p.players[p.turn]!.hand.some((c) => c.type === 'tree'));
       assert.ok(legalMoves(p).every((j) => j.type === 'tree'));
     }
@@ -94,51 +92,137 @@ test('a transplant swaps two neighbours and tokens travel with the tree', () => 
   assert.equal(forests(q.board, 'native').length, 1);
 });
 
-test('fire burns the strongest tree of each team counting tokens, skipping burnt ones', () => {
-  const burnt = tree('native', 5, 0, 0, { burnt: true });
-  const watered = tree('native', 3, 1, 0, { waterings: 2 });
-  const four = tree('native', 4, 2, 0);
-  assert.deepEqual(fireCandidates([burnt, watered, four]), { native: [watered.card.id] });
-});
-
-test('a drawn fire burns, another card is drawn and the turn goes on', () => {
-  const [a, b, c] = [tree('native', 5, 0, 0), tree('exotic', 4, 1, 0), tree('native', 2, 2, 0)];
-  const water = actionCard('water');
-  const another = actionCard('pest');
-  const p = setUp([a, b, c], [water], [another, fire()]);
-  const q = play(p, 0, { type: 'water', card: water.id, tree: c.card.id });
+test('fire burns the chosen tree, which is worth 0 and splits the forest', () => {
+  const fireCard = actionCard('fire');
+  const [a, b, c] = [tree('native', 4, 0, 0), tree('native', 1, 1, 0, { waterings: 1 }), tree('native', 5, 2, 0)];
+  const p = setUp([a, b, c], [fireCard]);
+  assert.equal(forests(p.board, 'native').length, 1);
+  const q = play(p, 0, { type: 'fire', card: fireCard.id, tree: b.card.id });
+  assert.equal(strength(q.board[1]!), 0);
+  assert.deepEqual(forests(q.board, 'native').map((m) => m.points), [4, 5]);
+  assert.equal(q.board.length, 3, 'the burnt tree keeps its spot');
+  assert.equal(q.players[0]!.hand.length, 0);
   assert.equal(q.turn, 1);
-  assert.equal(q.phase, 'play');
-  assert.deepEqual(q.board.map((m) => m.burnt), [true, true, false]);
-  assert.deepEqual(q.players[1]!.hand.at(-1), another);
-  const [forest] = forests([{ ...q.board[0]!, x: 1 }, q.board[2]!], 'native');
-  assert.equal(forest!.trees.length, 2, 'the burnt tree still connects');
-  assert.equal(forest!.points, 3);
 });
 
-test('when a fire is tied, whoever drew it chooses', () => {
-  const [a, b, c] = [tree('native', 5, 0, 0), tree('native', 5, 1, 0), tree('exotic', 1, 2, 0)];
-  const transplant = actionCard('transplant');
-  const p = setUp([a, b, c], [transplant], [actionCard('water'), fire()]);
-  const q = play(p, 0, { type: 'transplant', card: transplant.id, a: a.card.id, b: b.card.id });
-  assert.equal(q.phase, 'choose-fire');
-  assert.equal(legalMoves(viewFor(q, 1)).length, 2);
-  assert.equal(legalMoves(viewFor(q, 0)).length, 0);
-  assert.throws(() => play(q, 1, { type: 'fire', trees: [a.card.id, b.card.id] }), InvalidMove);
-  assert.throws(() => play(q, 1, { type: 'fire', trees: [a.card.id] }), InvalidMove);
-  const r = play(q, 1, { type: 'fire', trees: [b.card.id, c.card.id] });
-  assert.deepEqual(r.board.map((m) => m.burnt), [false, true, true]);
-  assert.equal(r.phase, 'play');
-  assert.equal(r.turn, 1);
-  assert.equal(r.players[1]!.hand.length, 2);
-});
-
-test('a fire as the last card of the deck does not block the game', () => {
-  const water = actionCard('water');
+test('fire is kept in hand and never burns the same tree twice', () => {
+  const [water, fireCard] = [actionCard('water'), actionCard('fire')];
   const a = tree('native', 5, 0, 0);
-  const q = play(setUp([a], [water], [fire()], []), 0, { type: 'water', card: water.id, tree: a.card.id });
-  assert.equal(q.phase, 'end');
-  assert.equal(q.board[0]!.burnt, true);
+  const q = play(setUp([a], [water], [fireCard], []), 0, { type: 'water', card: water.id, tree: a.card.id });
+  assert.deepEqual(q.players[1]!.hand, [fireCard]);
+  assert.equal(q.board[0]!.burnt, false);
+  const burnt = setUp([{ ...a, burnt: true }], [fireCard]);
+  assert.throws(() => play(burnt, 0, { type: 'fire', card: fireCard.id, tree: a.card.id }), /already burnt/);
+  assert.deepEqual(legalMoves(burnt), [{ type: 'discard', card: fireCard.id }]);
+});
+
+test('Winter sits among the last 6 cards and ends the game when drawn', () => {
+  const spots = new Set<number>();
+  for (let s = 0; s < 600; s++) {
+    // 4 players start with 2 cards; 2 players, with 3.
+    const [names, hand] = s % 2 ? [['a', 'b'], 3] : [['a', 'b', 'c', 'd'], 2];
+    let p = createGame(names, s, { winter: true });
+    p.players.forEach((j, i) => assert.equal(j.hand.length, i === p.turn ? hand + 1 : hand));
+    assert.equal(p.deck.length, 32 - names.length * hand);
+    spots.add(p.deck.findIndex((c) => c.type === 'winter'));
+    while (p.phase !== 'end') p = play(p, p.turn, legalMoves(p)[0]!);
+    assert.deepEqual(p.events.slice(-2).map((e) => e.type), ['winter', 'end']);
+    assert.ok(p.result);
+    assert.ok(p.players.every((j) => j.hand.length === hand), 'nobody plays what they have left');
+  }
+  assert.deepEqual([...spots].sort(), [0, 1, 2, 3, 4, 5]);
+  assert.ok(!createGame(['a', 'b'], 1).deck.some((c) => c.type === 'winter'));
+});
+
+const withWeather = (p: Game, card: Weather | null, deck: Weather[] = ['sun'], turnsLeft = 2): Game =>
+  ({ ...p, weather: { deck, card, turnsLeft } });
+
+test('rain, drought and heat change what water and pest are worth', () => {
+  const cases = [['rain', 'water', 5], ['drought', 'water', 3], ['sun', 'water', 4], ['heat', 'pest', 1], ['sun', 'pest', 2]] as const;
+  for (const [weather, type, expected] of cases) {
+    const c = actionCard(type);
+    const p = withWeather(setUp([tree('native', 3, 0, 0)], [c]), weather);
+    assert.equal(strength(play(p, 0, { type, card: c.id, tree: p.board[0]!.card.id }).board[0]!), expected, weather);
+  }
+});
+
+test('with wind, fire also burns a chosen neighbour', () => {
+  const fireCard = actionCard('fire');
+  const [a, b, c, farAway] = [tree('native', 4, 0, 0), tree('native', 1, 1, 0), tree('exotic', 5, 2, 0), tree('exotic', 2, 9, 9)];
+  const p = withWeather(setUp([a, b, c, farAway], [fireCard]), 'wind');
+  const move = { type: 'fire', card: fireCard.id, tree: b.card.id } as const;
+  assert.throws(() => play(p, 0, move), /neighbour/);
+  assert.throws(() => play(p, 0, { ...move, other: farAway.card.id }), InvalidMove);
+  assert.deepEqual(play(p, 0, { ...move, other: c.card.id }).board.map((m) => m.burnt), [false, true, true, false]);
+  // Without neighbours it burns alone, and without wind no other tree can be added.
+  assert.equal(play(p, 0, { ...move, tree: farAway.card.id }).board[3]!.burnt, true);
+  assert.throws(() => play(withWeather(p, 'sun'), 0, { ...move, other: c.card.id }), InvalidMove);
+  assert.equal(legalMoves(p).length, 5);
+});
+
+test('mud blocks transplants, and with no other card you discard', () => {
+  const t = actionCard('transplant');
+  const [a, b] = [tree('native', 1, 0, 0), tree('exotic', 1, 1, 0)];
+  const p = withWeather(setUp([a, b], [t]), 'mud');
+  assert.throws(() => play(p, 0, { type: 'transplant', card: t.id, a: a.card.id, b: b.card.id }), /mud/);
+  assert.deepEqual(legalMoves(p), [{ type: 'discard', card: t.id }]);
+});
+
+test('frost swaps the trees in hand for as many cards', () => {
+  const r = actionCard('water');
+  const [looseTree, pest] = [tree('native', 1, 0, 0).card, actionCard('pest')];
+  const deck = Array.from({ length: 6 }, () => actionCard('transplant'));
+  const p = withWeather(setUp([tree('native', 1, 0, 0)], [r], deck, [looseTree, pest]), 'sun', ['winter', 'frost'], 1);
+  const q = play(p, 0, { type: 'water', card: r.id, tree: p.board[0]!.card.id });
+  assert.equal(q.weather!.card, 'frost');
+  assert.equal(q.turn, 1);
+  // Beto keeps the pest, replaces the tree and draws the card for their turn.
+  assert.deepEqual(q.players[1]!.hand.map((c) => c.type), ['pest', 'transplant', 'transplant']);
+  assert.equal(q.deck.length, 4);
+});
+
+test('if the deck runs short, frost leaves the trees it cannot replace', () => {
+  const r = actionCard('water');
+  const trees = [tree('native', 1, 0, 0).card, tree('native', 2, 0, 0).card];
+  const p = withWeather(setUp([tree('native', 1, 0, 0)], [r], [actionCard('pest')], trees), 'sun', ['winter', 'frost'], 1);
+  const q = play(p, 0, { type: 'water', card: r.id, tree: p.board[0]!.card.id });
+  assert.deepEqual(q.players[1]!.hand.map((c) => c.type), ['tree', 'pest']);
+});
+
+test('with the weather deck turns always alternate and the game never ends too early', () => {
+  const [frostSpots, winterSpots] = [new Set<number>(), new Set<number>()];
+  for (const count of [2, 4]) {
+    let endedByWinter = 0;
+    for (let s = 0; s < 300; s++) {
+      let p = createGame(Array.from({ length: count }, (_, i) => `J${i}`), s, { weather: true });
+      const order = [...p.weather!.deck].reverse();
+      frostSpots.add(order.indexOf('frost') + 1);
+      winterSpots.add(order.indexOf('winter') + 1);
+      assert.equal(new Set(p.weather!.deck).size, 8);
+      assert.ok(!('deck' in viewFor(p, 0).weather!), 'the weather order is secret');
+      const opener = p.turn;
+      const turns: number[] = [];
+      for (let step = 0; p.phase !== 'end'; step++) {
+        assert.ok(step < 40, 'the game does not end');
+        turns.push(p.turn);
+        const turnsLeftNow = viewFor(p, p.turn).weather!.turnsLeft;
+        assert.ok(turnsLeftNow >= 1 && turnsLeftNow <= 5);
+        const o = legalMoves(p);
+        p = play(p, p.turn, o[(s * 31 + step * 17) % o.length]!);
+      }
+      assert.deepEqual(turns, turns.map((_, i) => (opener + i) % count), 'nobody is skipped or repeated');
+      const weathers = p.events.flatMap((e) => (e.type === 'weather' ? [e.weather] : []));
+      if (weathers.at(-1) === 'winter') {
+        endedByWinter++;
+        assert.ok(weathers.length >= 4);
+      }
+      assert.ok(turns.length >= 20, `${turns.length} moves`);
+      assert.ok(p.result);
+    }
+    assert.ok(endedByWinter > 50);
+  }
+  assert.deepEqual([[...frostSpots].sort(), [...winterSpots].sort()], [[1, 2, 3], [4, 5, 6]]);
+  assert.throws(() => createGame(['a', 'b'], 1, { weather: true, winter: true }), InvalidMove);
 });
 
 test('you can only discard when nothing is playable', () => {
@@ -189,9 +273,8 @@ test('500 random games with 2 and 4 players end with every card played', () => {
         assert.ok(options.length > 0);
         p = play(p, p.turn, options[(s * 31 + step * 17) % options.length]!);
       }
-      const moves = p.events.filter((e) => !['end', 'fire', 'hand-swap'].includes(e.type));
-      assert.equal(moves.length, 30);
-      assert.equal(p.events.filter((e) => e.type === 'fire').length, 2);
+      const moves = p.events.filter((e) => !['end', 'hand-swap'].includes(e.type));
+      assert.equal(moves.length, 32);
       assert.equal(p.board.length, 20);
       assert.equal(new Set(p.board.map((a) => `${a.x},${a.y}`)).size, 20);
       assert.ok(p.result);

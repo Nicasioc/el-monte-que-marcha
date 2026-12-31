@@ -1,31 +1,43 @@
 import { shuffle, nextRandom } from './random.ts';
-import { computeResult, strength, areNeighbours } from './scoring.ts';
+import { CONFIG } from './config.ts';
+import { computeResult, areNeighbours } from './scoring.ts';
 import { TEAMS } from './types.ts';
 import type {
-  Tree, Card, HandCard, Team, Move, FireOptions, Game, PlayerView,
+  Tree, Card, Weather, Team, Move, Game, PlayerView,
 } from './types.ts';
 
 export class InvalidMove extends Error {}
 
-const STARTING_CARDS = 3;
-
 export function createDeck(): Card[] {
   const deck: Card[] = [];
   for (const team of TEAMS) {
-    for (let value = 1; value <= 5; value++) {
-      for (const copy of ['a', 'b']) {
-        deck.push({ id: `${team}-${value}${copy}`, type: 'tree', team, value });
+    for (const value of CONFIG.values) {
+      for (let copy = 1; copy <= CONFIG.copies; copy++) {
+        deck.push({ id: `${team}-${value}-${copy}`, type: 'tree', team, value });
       }
     }
   }
-  const actions = { water: 3, pest: 3, transplant: 4, fire: 2 } as const;
   for (const type of ['water', 'pest', 'transplant', 'fire'] as const) {
-    for (let n = 1; n <= actions[type]; n++) deck.push({ id: `${type}-${n}`, type });
+    for (let n = 1; n <= CONFIG.actions[type]; n++) deck.push({ id: `${type}-${n}`, type });
   }
   return deck;
 }
 
-export function createGame(names: string[], seed: number): Game {
+/** Frost comes early and the ending later, so the game is never too short. */
+function createWeatherDeck(rng: number): { deck: Weather[]; rng: number } {
+  const order: Weather[] = [...CONFIG.weather.common];
+  rng = shuffle(order, rng);
+  for (const card of ['frost', 'winter'] as const) {
+    const [from, to] = CONFIG.weather[card];
+    const r = nextRandom(rng);
+    rng = r.state;
+    order.splice(from - 1 + Math.floor(r.value * (to - from + 1)), 0, card);
+  }
+  return { deck: order.reverse(), rng };
+}
+
+export function createGame(names: string[], seed: number, options: { winter?: boolean; weather?: boolean } = {}): Game {
+  if (options.winter && options.weather) throw new InvalidMove('The weather deck already has its own Winter.');
   if (names.length !== 2 && names.length !== 4) {
     throw new InvalidMove('The game is for 2 or 4 players.');
   }
@@ -41,97 +53,97 @@ export function createGame(names: string[], seed: number): Game {
     players: names.map((name, i) => ({ name, team: teams[i]!, hand: [] })),
     turn: Math.floor(r.value * names.length),
     deck,
+    winter: options.winter ?? false,
+    weather: null,
     board: [],
-    fireOptions: null,
     events: [],
     result: null,
     rng: r.state,
   };
-  for (const j of p.players) j.hand = drawWithoutFire(p, STARTING_CARDS);
+  const startingCount = p.winter ? CONFIG.startingCardsWithWinter[names.length]! : CONFIG.startingCards;
+  for (const j of p.players) j.hand = withoutWinter(takeCards(p, startingCount));
   startTurn(p);
+  if (p.winter) {
+    const spot = nextRandom(p.rng);
+    p.rng = spot.state;
+    p.deck.splice(Math.floor(spot.value * CONFIG.lastCardsWithWinter), 0, { id: 'winter', type: 'winter' });
+  }
+  if (options.weather) {
+    const { deck: cards, rng: after } = createWeatherDeck(p.rng);
+    p.rng = after;
+    p.weather = { deck: cards, card: null, turnsLeft: CONFIG.weather.turns };
+  }
   return p;
 }
 
-/** Draws cards; any fires go back into the deck, which is reshuffled. */
-function drawWithoutFire(p: Game, count: number): HandCard[] {
-  const drawnCards: HandCard[] = [];
-  const fires: Card[] = [];
-  while (drawnCards.length < count && p.deck.length > 0) {
-    const c = p.deck.pop()!;
-    if (c.type === 'fire') fires.push(c);
-    else drawnCards.push(c);
-  }
-  if (fires.length > 0) {
-    p.deck.push(...fires);
-    p.rng = shuffle(p.deck, p.rng);
-  }
-  return drawnCards;
-}
+/** Takes cards from the top of the deck, or as many as there are. */
+const takeCards = (p: Game, count: number) =>
+  p.deck.splice(Math.max(0, p.deck.length - count)).reverse();
+const withoutWinter = (cards: Game['deck']) => cards.filter((c) => c.type !== 'winter');
 
 function startTurn(p: Game): void {
   const player = p.players[p.turn]!;
-  if (p.board.length === 0) {
-    player.hand.push(...drawWithoutFire(p, 1));
-    // The opener needs a tree: without one, they swap their hand.
-    while (!player.hand.some((c) => c.type === 'tree')) {
-      const count = player.hand.length;
-      p.deck.push(...player.hand);
-      p.rng = shuffle(p.deck, p.rng);
-      player.hand = drawWithoutFire(p, count);
-      p.events.push({ type: 'hand-swap', player: p.turn });
-    }
+  const [drawn] = takeCards(p, 1);
+  if (drawn?.type === 'winter') {
+    p.events.push({ type: 'winter', player: p.turn });
+    endGame(p);
     return;
   }
-  drawCard(p);
-}
-
-/** Draws a card. A fire is resolved on the spot and another card is drawn. */
-function drawCard(p: Game): void {
-  const player = p.players[p.turn]!;
-  for (let c = p.deck.pop(); c; c = p.deck.pop()) {
-    if (c.type !== 'fire') {
-      player.hand.push(c);
-      break;
-    }
-    const options = fireCandidates(p.board);
-    if (Object.values(options).some((ids) => ids.length > 1)) {
-      p.phase = 'choose-fire';
-      p.fireOptions = options;
-      return;
-    }
-    burn(p, Object.values(options).flat());
-  }
+  if (drawn) player.hand.push(drawn);
   // Once the deck is empty some players may have no cards: skip them.
-  if (player.hand.length === 0) passTurn(p);
-}
-
-/** For each team, the unburnt trees with the highest current strength. */
-export function fireCandidates(board: Tree[]): FireOptions {
-  const options: FireOptions = {};
-  for (const team of TEAMS) {
-    const alive = board.filter((a) => a.card.team === team && !a.burnt);
-    if (alive.length === 0) continue;
-    const highest = Math.max(...alive.map(strength));
-    options[team] = alive.filter((a) => strength(a) === highest).map((a) => a.card.id);
+  if (player.hand.length === 0) {
+    passTurn(p);
+    return;
   }
-  return options;
+  // The opener needs a tree: without one, they swap their hand.
+  while (p.board.length === 0 && !player.hand.some((c) => c.type === 'tree')) {
+    const count = player.hand.length;
+    p.deck.push(...player.hand);
+    p.rng = shuffle(p.deck, p.rng);
+    player.hand = withoutWinter(takeCards(p, count));
+    p.events.push({ type: 'hand-swap', player: p.turn });
+  }
 }
 
-function burn(p: Game, ids: string[]): void {
-  for (const id of ids) findTree(p, id).burnt = true;
-  p.events.push({ type: 'fire', player: p.turn, burntTrees: ids });
+function endGame(p: Game): void {
+  p.phase = 'end';
+  p.result = computeResult(p.board);
+  p.events.push({ type: 'end' });
 }
 
 function passTurn(p: Game): void {
   if (p.deck.length === 0 && p.players.every((j) => j.hand.length === 0)) {
-    p.phase = 'end';
-    p.result = computeResult(p.board);
-    p.events.push({ type: 'end' });
+    endGame(p);
     return;
   }
   p.turn = (p.turn + 1) % p.players.length;
+  if (p.weather && --p.weather.turnsLeft === 0) {
+    changeWeather(p);
+    if (p.weather.card === 'winter') return;
+  }
   startTurn(p);
 }
+
+function changeWeather(p: Game): void {
+  const c = p.weather!;
+  c.turnsLeft = CONFIG.weather.turns;
+  c.card = c.deck.pop()!;
+  p.events.push({ type: 'weather', weather: c.card });
+  if (c.card === 'winter') {
+    endGame(p);
+  } else if (c.card === 'frost') {
+    // If the deck runs short, trees that cannot be replaced are kept: nobody loses turns.
+    for (const j of p.players) {
+      const replacements = takeCards(p, j.hand.filter((m) => m.type === 'tree').length) as Card[];
+      const leaving = j.hand.filter((m) => m.type === 'tree').slice(0, replacements.length);
+      j.hand = [...j.hand.filter((m) => !(leaving as Card[]).includes(m)), ...replacements];
+    }
+  }
+}
+
+/** Trees the wind can burn along with the chosen one. */
+const windReach = (p: Game | PlayerView, a: Tree): Tree[] =>
+  p.weather?.card === 'wind' ? p.board.filter((b) => !b.burnt && areNeighbours(a, b)) : [];
 
 function findTree(p: { board: Tree[] }, id: string): Tree {
   const a = p.board.find((m) => m.card.id === id);
@@ -160,21 +172,6 @@ export function play(game: Game, player: number, move: Move): Game {
   if (player !== game.turn) throw new InvalidMove('It is not your turn.');
   const p = structuredClone(game);
 
-  if (p.phase === 'choose-fire') {
-    if (move.type !== 'fire') throw new InvalidMove('Choose what burns first.');
-    const groups = Object.values(p.fireOptions!);
-    const valid =
-      move.trees.length === groups.length &&
-      groups.every((ids) => ids.filter((id) => move.trees.includes(id)).length === 1);
-    if (!valid) throw new InvalidMove('Choose one tree per team among the strongest.');
-    p.phase = 'play';
-    p.fireOptions = null;
-    burn(p, move.trees);
-    drawCard(p);
-    return p;
-  }
-
-  if (move.type === 'fire') throw new InvalidMove('There is no fire.');
   const { hand } = p.players[player]!;
   const card = hand.find((c) => c.id === move.card);
   if (!card) throw new InvalidMove('You do not have that card.');
@@ -182,6 +179,7 @@ export function play(game: Game, player: number, move: Move): Game {
     throw new InvalidMove('That card cannot do that.');
   }
 
+  const weather = p.weather?.card;
   switch (move.type) {
     case 'tree': {
       const { x, y } = move;
@@ -196,12 +194,26 @@ export function play(game: Game, player: number, move: Move): Game {
     case 'water':
     case 'pest': {
       const tree = findTree(p, move.tree);
-      if (move.type === 'water') tree.waterings++;
-      else tree.pests++;
+      if (move.type === 'water') tree.waterings += weather === 'rain' ? 2 : weather === 'drought' ? 0 : 1;
+      else tree.pests += weather === 'heat' ? 2 : 1;
       p.events.push({ type: move.type, player, tree: move.tree });
       break;
     }
+    case 'fire': {
+      const tree = findTree(p, move.tree);
+      if (tree.burnt) throw new InvalidMove('That tree is already burnt.');
+      const neighbours = windReach(p, tree);
+      const other = neighbours.find((v) => v.card.id === move.other);
+      if (!other && (neighbours.length > 0 || move.other)) {
+        throw new InvalidMove(neighbours.length > 0 ? 'With wind, a neighbour burns too.' : 'That tree cannot burn.');
+      }
+      tree.burnt = true;
+      if (other) other.burnt = true;
+      p.events.push({ type: 'fire', player, tree: move.tree, ...(other && { other: other.card.id }) });
+      break;
+    }
     case 'transplant': {
+      if (weather === 'mud') throw new InvalidMove('You cannot transplant in the mud.');
       const a = findTree(p, move.a);
       const b = findTree(p, move.b);
       if (!areNeighbours(a, b)) throw new InvalidMove('The two trees must be adjacent.');
@@ -226,24 +238,28 @@ export function play(game: Game, player: number, move: Move): Game {
 export function legalMoves(p: Game | PlayerView): Move[] {
   if (p.phase === 'end') return [];
   if ('me' in p && p.me !== p.turn) return [];
-  if (p.phase === 'choose-fire') {
-    return Object.values(p.fireOptions!)
-      .reduce<string[][]>((acc, ids) => acc.flatMap((e) => ids.map((id) => [...e, id])), [[]])
-      .map((trees) => ({ type: 'fire', trees }));
-  }
   const hand = 'me' in p ? p.myHand : p.players[p.turn]!.hand;
   const moves: Move[] = [];
   for (const { id: card, type } of hand) {
     if (type === 'tree') {
       for (const l of freeSpots(p.board)) moves.push({ type, card, ...l });
     } else if (type === 'transplant') {
+      if (p.weather?.card === 'mud') continue;
       p.board.forEach((a, i) => {
         for (const b of p.board.slice(i + 1)) {
           if (areNeighbours(a, b)) moves.push({ type, card, a: a.card.id, b: b.card.id });
         }
       });
     } else {
-      for (const a of p.board) moves.push({ type, card, tree: a.card.id });
+      for (const a of p.board) {
+        const tree = a.card.id;
+        if (type !== 'fire') moves.push({ type, card, tree });
+        else if (!a.burnt) {
+          const neighbours = windReach(p, a);
+          if (neighbours.length === 0) moves.push({ type, card, tree });
+          for (const v of neighbours) moves.push({ type, card, tree, other: v.card.id });
+        }
+      }
     }
   }
   return moves.length > 0 ? moves : hand.map((c) => ({ type: 'discard', card: c.id }));
@@ -264,8 +280,13 @@ export function viewFor(p: Game, me: number): PlayerView {
       team: i === me || p.phase === 'end' ? j.team : null,
     })),
     cardsInDeck: p.deck.length,
+    winter: p.winter,
+    weather: p.weather ? {
+      card: p.weather.card,
+      cardsInDeck: p.weather.deck.length,
+      turnsLeft: p.weather.turnsLeft,
+    } : null,
     board: p.board,
-    fireOptions: p.fireOptions,
     events: p.events,
     result: p.result,
   });

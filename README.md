@@ -1,33 +1,34 @@
 # El Monte que marcha
 
-Web version of a board game: native trees against exotic ones, for 2 or 4 players.
+A card game for 2 or 4 players: native trees against exotic ones. Each team plants, waters and moves trees to grow the
+strongest forest, and burns the other team's. The game is in Spanish.
 
-So far it holds the rules (`src/rules`), with no screen or connection.
+**[Play it in the browser](https://nicasioc.github.io/el-monte-que-marcha/)**, passing one phone around.
 
-The code is in English; the texts players read will be in Spanish.
+## How to play
 
-## Development
+Each player belongs to a team, natives or exotics, and keeps it secret. On your turn you draw a card and play one:
 
-Requires Node 22.18 or newer.
+- **Tree** (worth 1 to 5): goes next to any tree on the table, not diagonally.
+- **Water:** a tree gains 1 point.
+- **Pest:** a tree loses 1 point, never going below 0.
+- **Transplant:** swaps two neighbouring trees.
+- **Fire:** burns a tree. It stays in place, but it is worth 0 and no longer connects the forest.
+
+A forest is a group of trees of the same team that touch side to side. When all the cards have been played, each team
+counts its best forest, and the one with the most points wins. If they are equal, the one with more trees wins.
+
+### Variants
+
+- **Surprise ending:** the Winter card is hidden among the last 6 cards, and the game ends as soon as someone draws it.
+- **Weather deck:** the weather changes every 5 turns and alters the cards. With wind, for example, fire also burns a
+  neighbouring tree. The game ends when Winter arrives.
+
+## Run it locally
+
+You need Node 22.18 or newer.
 
 ```sh
 npm install
-npm test            # rules tests
-npm run typecheck
-npm run simulate    # automatic games to check the balance
+npm run dev
 ```
-
-## Rules the original rulebook left open
-
-- **Fire:** a burnt tree is worth 0, stays in place and still connects the forest. The tree with the highest current
-  strength in each team burns, counting water and pest and skipping burnt ones. Then another card is drawn and played.
-- **Fire in the deal or with no trees on the board:** it goes back into the deck, which is reshuffled, and another card
-  is drawn.
-- **2 players:** one player per team.
-- **Hand:** you choose among your four cards. If the opener has no trees, they swap their hand.
-- **Placement:** next to any tree, not diagonally, with no board limit.
-- **Water and pest:** they add up, never below 0, and travel with the tree when it is transplanted. They have no effect
-  on a burnt tree.
-- **No legal move:** you discard a card.
-- **Ending:** each team's forest with the most points counts. On equal points the one with more trees wins; if that is
-  equal too, it is a tie.

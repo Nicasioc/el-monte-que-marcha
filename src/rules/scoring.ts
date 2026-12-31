@@ -1,16 +1,19 @@
+import { CONFIG } from './config.ts';
 import { TEAMS } from './types.ts';
 import type { Tree, Team, Forest, Result } from './types.ts';
 
 export function strength(a: Tree): number {
-  return a.burnt ? 0 : Math.max(0, a.card.value + a.waterings - a.pests);
+  if (a.burnt) return 0;
+  const { waterPoints, pestPoints } = CONFIG;
+  return Math.max(0, a.card.value + a.waterings * waterPoints - a.pests * pestPoints);
 }
 
 export const areNeighbours = (a: { x: number; y: number }, b: { x: number; y: number }): boolean =>
   Math.abs(a.x - b.x) + Math.abs(a.y - b.y) === 1;
 
-/** Groups of same-team trees that touch side to side. */
+/** Groups of same-team trees that touch side to side. A burnt tree neither connects nor counts. */
 export function forests(board: Tree[], team: Team): Forest[] {
-  const unvisited = new Set(board.filter((a) => a.card.team === team));
+  const unvisited = new Set(board.filter((a) => a.card.team === team && !a.burnt));
   const groups: Forest[] = [];
   for (const origin of unvisited) {
     unvisited.delete(origin);

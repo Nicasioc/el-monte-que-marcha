@@ -1,0 +1,142 @@
+/** The board: an SVG that pans with one finger, zooms with two and recentres itself. */
+export type Bounds = { x0: number; y0: number; x1: number; y1: number };
+
+export const CELL = 100;
+const MIN_SCALE = 0.2;
+const MAX_SCALE = 2;
+/** Trees smaller than this on screen, in pixels, are hard to tap: the first tap zooms in to the comfortable size. */
+const MIN_TAP = 36;
+const COMFORTABLE_TAP = 60;
+/** Height of the notice shown over the board. */
+const TOP_MARGIN = 40;
+
+export function createBoard(onTap: (target: string) => void) {
+  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
+  svg.setAttribute('class', 'board');
+  svg.setAttribute('role', 'group');
+  svg.setAttribute('aria-label', 'Mesa');
+  const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
+  svg.append(g);
+
+  let bounds: Bounds = { x0: 0, y0: 0, x1: 0, y1: 0 };
+  let v = { x: 0, y: 0, k: 1 };
+  let moved = false;
+  let zoomedToTap = false;
+
+  const apply = (smooth: boolean) => {
+    g.classList.toggle('soft', smooth);
+    svg.classList.toggle('moved', moved);
+    g.style.transform = `translate(${v.x}px, ${v.y}px) scale(${v.k})`;
+  };
+
+  function recenter(smooth = true) {
+    const { clientWidth: w } = svg;
+    const h = svg.clientHeight - TOP_MARGIN;
+    if (!w || h <= 0) return;
+    moved = false;
+    zoomedToTap = false;
+    const width = (bounds.x1 - bounds.x0 + 1) * CELL;
+    const height = (bounds.y1 - bounds.y0 + 1) * CELL;
+    const k = Math.min(w / width, h / height, 1.25);
+    v = {
+      k,
+      x: w / 2 - k * (bounds.x0 * CELL + width / 2),
+      y: TOP_MARGIN + h / 2 - k * (bounds.y0 * CELL + height / 2),
+    };
+    apply(smooth);
+  }
+
+  function zoom(factor: number, px: number, py: number) {
+    const k = Math.min(MAX_SCALE, Math.max(MIN_SCALE, v.k * factor));
+    const r = k / v.k;
+    v = { k, x: px - (px - v.x) * r, y: py - (py - v.y) * r };
+    moved = true;
+    apply(false);
+  }
+
+  function zoomToTap(p: { x: number; y: number }) {
+    const k = COMFORTABLE_TAP / CELL;
+    v = {
+      k,
+      x: svg.clientWidth / 2 - ((p.x - v.x) / v.k) * k,
+      y: (TOP_MARGIN + svg.clientHeight) / 2 - ((p.y - v.y) / v.k) * k,
+    };
+    moved = true;
+    zoomedToTap = true;
+    apply(true);
+  }
+
+  const fingers = new Map<number, { x: number; y: number }>();
+  let travelled = 0;
+  let target: string | null = null;
+  const point = (e: PointerEvent) => {
+    const r = svg.getBoundingClientRect();
+    return { x: e.clientX - r.left, y: e.clientY - r.top };
+  };
+  const findTarget = (t: EventTarget | null) =>
+    (t as Element | null)?.closest('[data-target]')?.getAttribute('data-target') ?? null;
+
+  svg.addEventListener('pointerdown', (e) => {
+    if (fingers.size === 0) {
+      travelled = 0;
+      target = findTarget(e.target);
+    } else {
+      target = null;
+    }
+    fingers.set(e.pointerId, point(e));
+    svg.setPointerCapture(e.pointerId);
+  });
+  svg.addEventListener('pointermove', (e) => {
+    const before = fingers.get(e.pointerId);
+    if (!before) return;
+    const now = point(e);
+    const other = [...fingers].find(([id]) => id !== e.pointerId)?.[1];
+    travelled += Math.hypot(now.x - before.x, now.y - before.y);
+    fingers.set(e.pointerId, now);
+    if (other) {
+      const d = (p: { x: number; y: number }) => Math.max(1, Math.hypot(p.x - other.x, p.y - other.y));
+      zoom(d(now) / d(before), (now.x + other.x) / 2, (now.y + other.y) / 2);
+    } else if (travelled > 8) {
+      v = { ...v, x: v.x + now.x - before.x, y: v.y + now.y - before.y };
+      moved = true;
+      apply(false);
+    }
+  });
+  svg.addEventListener('pointerup', (e) => {
+    if (!fingers.delete(e.pointerId)) return;
+    if (fingers.size > 0 || travelled > 8) return;
+    const tooSmall = e.pointerType === 'touch' && v.k * CELL < MIN_TAP;
+    if (tooSmall && svg.querySelector('[data-target]')) zoomToTap(point(e));
+    else if (target) onTap(target);
+  });
+  svg.addEventListener('pointercancel', (e) => {
+    fingers.delete(e.pointerId);
+    target = null;
+  });
+  svg.addEventListener('wheel', (e) => {
+    e.preventDefault();
+    const r = svg.getBoundingClientRect();
+    zoom(Math.exp(-e.deltaY / 400), e.clientX - r.left, e.clientY - r.top);
+  }, { passive: false });
+  svg.addEventListener('keydown', (e) => {
+    const t = findTarget(e.target);
+    if (t && (e.key === 'Enter' || e.key === ' ')) {
+      e.preventDefault();
+      onTap(t);
+    }
+  });
+  new ResizeObserver(() => { if (!moved) recenter(false); }).observe(svg);
+
+  return {
+    svg,
+    recenter,
+    /** Shows the whole board again if a tap had zoomed in. */
+    zoomBack() { if (zoomedToTap) recenter(); },
+    draw(content: string, fresh: Bounds) {
+      g.innerHTML = content;
+      const change = JSON.stringify(fresh) !== JSON.stringify(bounds);
+      bounds = fresh;
+      if (change && !moved) recenter();
+    },
+  };
+}
