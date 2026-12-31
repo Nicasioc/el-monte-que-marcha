@@ -4,6 +4,8 @@ Web version of a board game: native trees against exotic ones, for 2 or 4 player
 
 For now it is played on a single phone that is passed around. Online play is still to come.
 
+Play it at https://nicasioc.github.io/el-monte-que-marcha/ (every merge to `main` updates it).
+
 The code is in English; the texts players read are in Spanish.
 
 - `src/rules`: the rules, with no screen code. Quantities and values live in `config.ts`.
