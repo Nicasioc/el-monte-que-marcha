@@ -353,9 +353,14 @@ app.addEventListener('submit', (e) => {
   e.preventDefault();
   start();
 });
+/** Milliseconds. Taps closer together than this are one burst. */
+const BURST = 600;
+let lastTap = -BURST;
 app.addEventListener('click', (e) => {
   const b = (e.target as Element).closest('button');
   if (!b) return;
+  const inBurst = e.timeStamp - lastTap < BURST;
+  lastTap = e.timeStamp;
   if (b.dataset.card) selectCard(b.dataset.card);
   else if (b.classList.contains('recenter')) board.recenter();
   else if (b.classList.contains('help')) {
@@ -367,6 +372,8 @@ app.addEventListener('click', (e) => {
     case 'again': start(); break;
     case 'home': quit(); break;
     case 'reveal':
+      // This button can come up right under the one just tapped: a double tap must not show the next player's hand.
+      if (inBurst) break;
       covered = false;
       draw();
       break;
