@@ -22,7 +22,7 @@ export function stepsBetween(before: PlayerView, after: PlayerView): Step[] | nu
         ...after,
         phase: 'play',
         turn: before.turn,
-        players: after.players.map((j) => ({ ...j, team: null })),
+        players: after.players.map((j) => ({ ...j, team: after.ownTrees ? j.team : null })),
         weather,
         events: after.events.slice(0, seen + i + 1),
         result: null,

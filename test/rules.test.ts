@@ -223,6 +223,40 @@ test('with the weather deck turns always alternate and the game never ends too e
   }
   assert.deepEqual([[...frostSpots].sort(), [...winterSpots].sort()], [[1, 2, 3], [4, 5, 6]]);
   assert.throws(() => createGame(['a', 'b'], 1, { weather: true, winter: true }), InvalidMove);
+  assert.throws(() => createGame(['a', 'b'], 1, { weather: true, ownTrees: true }), InvalidMove);
+});
+
+test('with own trees, everyone gets only trees of their team, in equal shares', () => {
+  for (const count of [2, 4]) {
+    for (let s = 0; s < 300; s++) {
+      let p = createGame(Array.from({ length: count }, (_, i) => `J${i}`), s, { ownTrees: true });
+      const teams = p.players.map((j) => j.team);
+      assert.ok(teams.every((team, i) => team !== teams[(i + 1) % count]), 'the two teams alternate');
+      assert.deepEqual(viewFor(p, 0).players.map((j) => j.team), teams, 'teams are known');
+      assert.equal(p.deck.length + p.players.flatMap((j) => j.hand).length, 24);
+      p.players.forEach((j, i) => {
+        assert.equal(j.hand.length, i === p.turn ? 4 : 3);
+        assert.ok(j.hand.filter((c) => c.type === 'tree').length >= 2);
+      });
+      const planted = teams.map(() => 0);
+      const turns = teams.map(() => 0);
+      for (let step = 0; p.phase !== 'end'; step++) {
+        for (const j of p.players) assert.ok(j.hand.every((c) => c.type !== 'tree' || c.team === j.team));
+        turns[p.turn]!++;
+        const o = legalMoves(p);
+        const move = o[(s * 31 + step * 17) % o.length]!;
+        if (move.type === 'tree') planted[p.turn]!++;
+        p = play(p, p.turn, move);
+      }
+      assert.deepEqual(turns, teams.map(() => 24 / count));
+      assert.deepEqual(planted, teams.map(() => 12 / count));
+      for (const team of ['native', 'exotic'] as const) {
+        const values = p.board.filter((a) => a.card.team === team).map((a) => a.card.value);
+        assert.deepEqual(values.sort(), [1, 2, 3, 3, 4, 5]);
+      }
+      assert.ok(!p.events.some((e) => e.type === 'hand-swap'));
+    }
+  }
 });
 
 test('you can only discard when nothing is playable', () => {

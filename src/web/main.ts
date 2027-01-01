@@ -34,7 +34,12 @@ const WEATHER: Record<Weather, [name: string, effect: string]> = {
 };
 
 // ---------- What this phone remembers ----------
-const MODES = { normal: 'Ninguna', winter: 'Final sorpresa', weather: 'Mazo de clima' };
+const MODES = {
+  normal: ['Ninguna', 'Las reglas de siempre.'],
+  ownTrees: ['Árboles propios', 'Te tocan solo árboles de tu equipo y se sabe quién es de cada uno. La partida es más corta.'],
+  winter: ['Final sorpresa', 'El Invierno puede salir entre las últimas 6 cartas y termina la partida.'],
+  weather: ['Mazo de clima', 'Cada 5 turnos cambia el clima, que altera las cartas.'],
+} as const;
 type Mode = keyof typeof MODES;
 type Settings = { count: 2 | 4; names: string[]; hideHands: boolean; mode?: Mode };
 const settingsSlot = slot<Settings>('settings');
@@ -160,7 +165,7 @@ function squareOf(selector: string): Rect | null {
 
 function start() {
   const names = settings.names.slice(0, settings.count).map((n, i) => n.trim() || `Jugador ${i + 1}`);
-  enter(startLocal(names, { winter: settings.mode === 'winter', weather: settings.mode === 'weather' }));
+  enter(startLocal(names, settings.mode && settings.mode !== 'normal' ? { [settings.mode]: true } : {}));
   board.recenter(false);
 }
 
@@ -270,7 +275,7 @@ function header(v: PlayerView, trees: Tree[]): string {
   const { forests } = computeResult(trees);
   const active = activePlayer(v);
   return `<ul class="players">${v.players.map((j, i) =>
-    `<li${i === active && v.phase !== 'end' ? ' class="active" aria-current="true"' : ''}><b>${html(j.name)}</b><span>${j.cards} ${j.cards === 1 ? 'carta' : 'cartas'}</span></li>`).join('')}</ul>
+    `<li${i === active && v.phase !== 'end' ? ' class="active" aria-current="true"' : ''}><b>${html(j.name)}</b><span>${j.cards} ${j.cards === 1 ? 'carta' : 'cartas'}</span>${v.ownTrees ? `<span class="side ${j.team}">${TEAM_NAME[j.team!]}</span>` : ''}</li>`).join('')}</ul>
     <div class="score">
       <p class="native"><span>Nativas</span><b>${forests.native.points}</b></p>
       <p class="exotic"><b>${forests.exotic.points}</b><span>Exóticas</span></p>
@@ -431,8 +436,8 @@ function drawHome() {
       <fieldset class="names"><legend>Nombres, en orden de mesa</legend>${settings.names.map((n, i) =>
         `<input id="name-${i}" maxlength="12" autocomplete="off" aria-label="Jugador ${i + 1}" placeholder="Jugador ${i + 1}" value="${html(n)}"${i >= settings.count ? ' hidden' : ''}>`).join('')}</fieldset>
       <label class="hide-hands"><input type="checkbox" id="hide-hands"${settings.hideHands ? ' checked' : ''}><span>Tapar las cartas entre turnos, para pasarse el teléfono</span></label>
-      <fieldset class="modes"><legend>Variante a prueba</legend>${Object.entries(MODES).map(([mode, name]) =>
-        `<label><input type="radio" name="mode" id="mode-${mode}" value="${mode}"${mode === (settings.mode ?? 'normal') ? ' checked' : ''}><span>${name}</span></label>`).join('')}</fieldset>
+      <fieldset class="modes"><legend>Variante a prueba</legend>${Object.entries(MODES).map(([mode, [name]]) =>
+        `<label><input type="radio" name="mode" id="mode-${mode}" value="${mode}"${mode === (settings.mode ?? 'normal') ? ' checked' : ''}><span>${name}</span></label>`).join('')}<p role="status">${MODES[settings.mode ?? 'normal'][1]}</p></fieldset>
       <div class="buttons"><button class="primary">Empezar</button><button class="soft help" type="button">Cómo se juega</button></div>
     </form></main>`;
 }
@@ -446,6 +451,7 @@ app.addEventListener('input', (e) => {
     settings.hideHands = t.checked;
   } else if (t.name === 'mode') {
     settings.mode = t.value as Mode;
+    app.querySelector('.modes p')!.textContent = MODES[settings.mode][1];
   } else if (t.id.startsWith('name-')) {
     settings.names[Number(t.id.slice('name-'.length))] = t.value;
   }

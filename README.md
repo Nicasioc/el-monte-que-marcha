@@ -20,6 +20,8 @@ counts its best forest, and the one with the most points wins. If they are equal
 
 ### Variants
 
+- **Own trees:** players only get trees of their team, with 6 per team, and everyone knows who is on each side. The game is
+  shorter.
 - **Surprise ending:** the Winter card is hidden among the last 6 cards, and the game ends as soon as someone draws it.
 - **Weather deck:** the weather changes every 5 turns and alters the cards. With wind, for example, fire also burns a
   neighbouring tree. The game ends when Winter arrives.

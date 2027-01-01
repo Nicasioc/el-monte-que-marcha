@@ -1,4 +1,4 @@
-// Simulates games to check the balance: node scripts/simulate.ts [games] [winter|weather]
+// Simulates games to check the balance: node scripts/simulate.ts [games] [ownTrees|winter|weather]
 import { computeResult, createGame, legalMoves, play } from '../src/rules/index.ts';
 import type { Move, Game } from '../src/rules/index.ts';
 
@@ -24,7 +24,7 @@ const greedy: Strategy = (p) => {
 };
 
 const total = Number(process.argv[2] ?? 300);
-const options = { winter: process.argv[3] === 'winter', weather: process.argv[3] === 'weather' };
+const options = { ownTrees: process.argv[3] === 'ownTrees', winter: process.argv[3] === 'winter', weather: process.argv[3] === 'weather' };
 for (const [name, strategy] of [['random', randomly], ['greedy', greedy]] as const) {
   for (const count of [2, 4]) {
     const c = { native: 0, exotic: 0, tie: 0, first: 0, discards: 0, turns: 0, maxSide: 0, side: 0 };

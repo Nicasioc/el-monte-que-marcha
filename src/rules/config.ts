@@ -12,6 +12,8 @@ export const CONFIG = {
   lastCardsWithWinter: 6,
   /** Starting cards by player count in the surprise ending. Fewer with 4 players, to get more turns. */
   startingCardsWithWinter: { 2: 3, 4: 2 } as Record<number, number>,
+  /** When each player has their own trees: the trees of each team, and how many are in every starting hand. */
+  ownTrees: { values: [1, 2, 3, 3, 4, 5], startingTrees: 2 },
   weather: {
     common: ['sun', 'rain', 'drought', 'heat', 'wind', 'mud'] as const,
     /**
