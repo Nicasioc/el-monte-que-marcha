@@ -343,9 +343,8 @@ function panel(v: PlayerView): string {
       : `<p>${busy ? 'Tocá la mesa para adelantar.' : hint(v)}</p>`}</div>`;
 }
 
-/** With 2 players hands are larger: trees go first, from the weakest to the strongest, and then the actions. */
+/** Trees go first, from the weakest to the strongest, and then the actions. */
 function inOrder(v: PlayerView): Card[] {
-  if (v.playsLeft === null) return v.myHand;
   const place = (c: Card) => (c.type === 'tree' ? c.value : 10 + ['water', 'pest', 'transplant', 'fire'].indexOf(c.type));
   return v.myHand.toSorted((a, b) => place(a) - place(b));
 }
@@ -452,7 +451,7 @@ function drawHome() {
       <fieldset class="count"><legend>¿Cuántos juegan?</legend>${[2, 4].map((n) =>
         `<label><input type="radio" name="count" id="count-${n}" value="${n}"${n === settings.count ? ' checked' : ''}><span>${n}</span></label>`).join('')}</fieldset>
       <fieldset class="names"><legend>Nombres, en orden de mesa</legend>${settings.names.map((n, i) =>
-        `<input id="name-${i}" maxlength="12" autocomplete="off" aria-label="Jugador ${i + 1}" placeholder="Jugador ${i + 1}" value="${html(n)}"${i >= settings.count ? ' hidden' : ''}>`).join('')}</fieldset>
+        `<input id="name-${i}" maxlength="12" autocomplete="off" aria-label="Jugador ${i + 1}" placeholder="Jugador ${i + 1}" value="${html(n)}"${i >= settings.count ? ' hidden' : ''}>`).join('')}<p id="pairs"${settings.count === 4 ? '' : ' hidden'}>Cada renglón es un equipo.</p></fieldset>
       <label class="option"><input type="checkbox" id="hide-hands"${settings.hideHands ? ' checked' : ''}><span>Tapar las cartas entre turnos, para pasarse el teléfono</span></label>
       <div class="buttons"><button class="primary">Empezar</button><button class="soft help" type="button">Cómo se juega</button></div>
     </form></main>`;
@@ -463,6 +462,7 @@ app.addEventListener('input', (e) => {
   if (t.name === 'count') {
     settings.count = t.value === '2' ? 2 : 4;
     app.querySelectorAll<HTMLInputElement>('.names input').forEach((n, i) => { n.hidden = i >= settings.count; });
+    app.querySelector<HTMLElement>('#pairs')!.hidden = settings.count !== 4;
   } else if (t.id === 'hide-hands') {
     settings.hideHands = t.checked;
   } else if (t.id.startsWith('name-')) {

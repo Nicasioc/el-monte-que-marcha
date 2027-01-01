@@ -33,8 +33,9 @@ function deal(teams: Team[], opener: number, rng: number): { shares: { hand: Car
   const treesEach = (CONFIG.values.length * TEAMS.length) / teams.length;
   const actionsEach = actions.length / teams.length;
   const shares = teams.map((team, i) => {
-    const { openerHand, secondHand } = CONFIG.duel;
-    const startingHand = teams.length === 4 ? CONFIG.startingHand : i === opener ? openerHand : secondHand;
+    const { duel, table } = CONFIG;
+    const opens = team === teams[opener];
+    const startingHand = teams.length === 4 ? (opens ? table.outerHand : table.innerHand) : opens ? duel.openerHand : duel.secondHand;
     const ownTrees = pools[team].splice(0, treesEach);
     const ownActions = actions.splice(0, actionsEach);
     const hand = [...ownTrees.splice(0, startingHand.trees), ...ownActions.splice(0, startingHand.actions)];
@@ -51,9 +52,11 @@ export function createGame(names: string[], seed: number): Game {
   }
   const first = nextRandom(seed | 0);
   const second = nextRandom(first.state);
-  const opener = Math.floor(second.value * names.length);
-  // The teams alternate around the table, so with 4 players teammates sit facing each other.
-  const teams = names.map((_, i) => TEAMS[(i + Math.floor(first.value * 2)) % 2]!);
+  // With 4 players teammates sit side by side: the first two against the last two. The second of a pair opens, so the
+  // other team plays the two turns in between and the opener's teammate closes the round.
+  const seats = names.length / 2;
+  const opener = Math.floor(second.value * 2) * seats + seats - 1;
+  const teams = names.map((_, i) => TEAMS[(Math.floor(i / seats) + Math.floor(first.value * 2)) % 2]!);
   const { shares, rng } = deal(teams, opener, second.state);
 
   const weathers: Weather[] = [...CONFIG.weather.cards];
