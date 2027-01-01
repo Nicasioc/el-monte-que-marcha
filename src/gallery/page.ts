@@ -94,12 +94,16 @@ const planted: Tree[] = PLAN.flatMap((row, y) => row.split(' ').flatMap((spot, x
   x, y,
 }]));
 
+const WATERED = planted[4];
+
 /** The boards that `main.ts` puts inside each `.field`, with the same margin around them as in the game. */
 export const boards: Record<string, { label: string; content: string }> = {
   resting: { label: 'Nothing selected', content: planted.map((a) => boardTree(a)).join('') },
   watering: {
     label: 'Choosing a tree to water',
-    content: planted.map((a, i) => boardTree(a, { eligible: true, chosen: i === 4 })).join(''),
+    // The chosen one goes last, like in the game.
+    content: planted.toSorted((a, b) => Number(a === WATERED) - Number(b === WATERED))
+      .map((a) => boardTree(a, { eligible: true, chosen: a === WATERED })).join(''),
   },
   planting: {
     label: 'Choosing where to plant',
@@ -123,7 +127,7 @@ export const page = (): string => `<h1>Card gallery</h1>
   ${section('board-states', 'Trees during play', tiles([
     ...BOARD.map(([label, a, state]) => tile(label, svg(boardTree(a, state)))),
     tile('Free spot', svg(boardSpot({ x: 0, y: 0 }))),
-  ]))}
+  ], 'framed'))}
   ${section('hand-states', 'Cards in the hand', tiles(HAND.map(([label, c, selected, weather, away]) =>
     tile(label, `<div class="cards" style="--n:1">${handCard(c, selected, weather, away)}</div>`)), 'wide'))}
   ${section('boards', 'A board 11 trees wide, seen whole', Object.entries(boards).map(([name, { label }]) =>

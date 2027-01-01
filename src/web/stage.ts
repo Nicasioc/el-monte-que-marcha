@@ -3,7 +3,7 @@
  * as it ends up; the stage covers it with moving copies and takes them away. Those copies are HTML layers that only
  * change their transform and opacity, so a full board does not have to be painted again on every frame.
  */
-import type { GameEvent, Move, Tree } from '../rules/index.ts';
+import type { GameEvent, Move, Tree, Weather } from '../rules/index.ts';
 import type { Board, Rect } from './board.ts';
 import { cardArt, cardBack, svg, treeArt } from './cards.ts';
 
@@ -200,13 +200,13 @@ export function createStage(board: Board) {
   }
 
   /** What a move does to the board. `from` is where the card comes from; a transplant played by hand needs none. */
-  function act(e: Move | GameEvent, before: Tree[], after: Tree[], from: Rect | null, ms: number) {
+  function act(e: Move | GameEvent, before: Tree[], after: Tree[], from: Rect | null, ms: number, weather?: Weather | null) {
     const find = (id: string) => before.find((a) => a.card.id === id)!;
     /** An action card goes to its tree and vanishes there. Returns when its effect starts. */
     const send = (type: 'water' | 'pest' | 'fire' | 'transplant', at: Rect) => {
       if (!from) return 0;
       const small = { left: at.left + at.size * 0.15, top: at.top + at.size * 0.15, size: at.size * 0.7 };
-      fly('action', cardArt({ id: type, type }), from, small, ms, true);
+      fly('action', cardArt({ id: type, type }, weather), from, small, ms, true);
       return ms * 0.8;
     };
     switch (e.type) {
@@ -244,7 +244,7 @@ export function createStage(board: Board) {
     },
 
     /** Plays a move on the board. Someone else's comes from their name and takes a little longer to follow. */
-    play(e: Move | GameEvent, before: Tree[], after: Tree[], from: Rect | null, theirs: boolean): Promise<void> {
+    play(e: Move | GameEvent, before: Tree[], after: Tree[], from: Rect | null, theirs: boolean, weather?: Weather | null): Promise<void> {
       if (reduced.matches) return run(() => { if (theirs) wait(TIME.still); });
       return run(() => {
         const ms = theirs ? TIME.fromName : TIME.fromHand;
@@ -258,7 +258,7 @@ export function createStage(board: Board) {
           const size = Math.min(110, f.height * 0.4);
           fly('action', cardBack, from, { left: f.left + (f.width - size) / 2, top: f.top + (f.height - size) / 2, size }, ms * 1.4, true);
         } else {
-          act(e, before, after, from, ms);
+          act(e, before, after, from, ms, weather);
         }
       });
     },

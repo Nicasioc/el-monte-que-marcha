@@ -19,28 +19,43 @@ const use = (name: string, x = 0, y = 0, side = 100) =>
 
 const treeName = (team: Team, value: number) => `${team === 'native' ? 'native' : 'exotic'}-${value}`;
 
-export const cardArt = (c: Card): string =>
-  use(c.type === 'tree' ? treeName(c.team, c.value) : c.type);
+/** What a card adds or takes, when the weather makes it different from what its drawing says. */
+const boost = (c: Card, weather?: Weather | null) =>
+  c.type === 'water' && weather === 'rain' ? '+2' : c.type === 'pest' && weather === 'heat' ? '−2' : '';
 
-/** A small label against the right edge of a card. */
-const chip = (kind: string, text: string, y: number, height: number) => {
-  const width = height * (text.length > 2 ? 1.55 : 1.15);
-  return `<g class="chip ${kind}"><rect x="${97 - width}" y="${y}" width="${width}" height="${height}" rx="${height / 2}"/><text x="${97 - width / 2}" y="${y + height * 0.76}" font-size="${height * 0.75}">${text}</text></g>`;
+/** A card as drawn, except for its number when the weather changes it. */
+export const cardArt = (c: Card, weather?: Weather | null): string => {
+  const number = boost(c, weather);
+  return use(c.type === 'tree' ? treeName(c.team, c.value) : c.type)
+    + (number && `<g class="chip ${c.type}"><circle cx="79" cy="79" r="18"/><text x="79" y="86" font-size="21">${number}</text></g>`);
 };
+
+/** A small label against the right edge of a card. The text fills it, so that it can be read on a small board. */
+const chip = (kind: string, text: string, y: number, height: number) => {
+  const width = height * (text.length > 2 ? 1.75 : 1.3);
+  return `<g class="chip ${kind}"><rect x="${98 - width}" y="${y}" width="${width}" height="${height}" rx="${height / 2}"/><text x="${98 - width / 2}" y="${y + height * 0.81}" font-size="${height * 0.92}">${text}</text></g>`;
+};
+
+/** Darkens a burnt tree, less over the number in the corner: a circle for the natives and a house for the exotics. */
+const CORNER: Record<Team, string> = {
+  native: 'M2 19a17 17 0 1 0 34 0a17 17 0 1 0 -34 0Z',
+  exotic: 'M3 16L19 2L35 16V36H3Z',
+};
+const scorch = (team: Team) => `<path fill-rule="evenodd" d="M0 0H100V100H0Z${CORNER[team]}" fill="#2a1d17" opacity=".62"/><path d="${CORNER[team]}" fill="#2a1d17" opacity=".25"/>`;
 
 /** A tree on the board. Its tokens read as a sum: what water adds, what pest takes and what the tree is worth now. */
 export function treeArt(a: Tree): string {
   const card = use(treeName(a.card.team, a.card.value));
   if (a.burnt) {
-    return `${card}<rect width="100" height="100" fill="#2a1d17" opacity=".62"/>${use('token-fire', 24, 24, 52)}`;
+    return `${card}${scorch(a.card.team)}${use('token-fire', 36, 36, 52)}`;
   }
   const { waterPoints, pestPoints } = CONFIG;
   const chips: [kind: string, text: string][] = [];
   if (a.pests) chips.push(['pest', `−${a.pests * pestPoints}`]);
   if (a.waterings) chips.push(['water', `+${a.waterings * waterPoints}`]);
   if (chips.length === 0) return card;
-  return card + chips.map(([kind, text], i) => chip(kind, text, 29 - i * 27, 28)).join('')
-    + chip('total', `=${strength(a)}`, 56, 41);
+  return card + chips.map(([kind, text], i) => chip(kind, text, 32.5 - i * 30.5, 30)).join('')
+    + chip('total', `=${strength(a)}`, 63, 35);
 }
 
 export const cardBack = use('back');
@@ -53,14 +68,14 @@ export const svg = (art: string): string => `<svg viewBox="0 0 100 100" aria-hid
 /** How a tree on the board looks at a given moment. */
 export type TreeState = { eligible?: boolean; chosen?: boolean; faded?: boolean };
 
-/** A tree in its place on the board. It can be tapped when it is eligible. */
+/** A tree in its place on the board. Its frame runs along the edge, clear of the number and the tokens. It can be tapped when it is eligible. */
 export function boardTree(a: Tree, state: TreeState = {}): string {
   const cls = ['card', state.eligible && 'eligible', state.chosen && 'chosen', state.faded && 'faded']
     .filter(Boolean).join(' ');
   const label = `${a.card.team === 'native' ? 'Nativo' : 'Exótico'}, fuerza ${strength(a)}${a.burnt ? ', quemado' : ''}`;
   const button = state.eligible ? ` data-target="${a.card.id}" role="button" tabindex="0"` : ' role="img"';
   return `<g data-tree="${a.card.id}" transform="translate(${a.x * CELL} ${a.y * CELL}) scale(1.006)"><g class="${cls}"${button} aria-label="${label}">
-      ${treeArt(a)}<rect class="ring backing" x="5" y="5" width="90" height="90" rx="4"/><rect class="ring" x="5" y="5" width="90" height="90" rx="4"/></g></g>`;
+      ${treeArt(a)}<rect class="ring backing" x="-1" y="-1" width="102" height="102" rx="4"/><rect class="ring" x="-1" y="-1" width="102" height="102" rx="4"/></g></g>`;
 }
 
 /** A free spot where a tree can be planted. */
@@ -73,10 +88,8 @@ const CARD_NAME: Record<Card['type'], string> = {
 /** Cards that are useless in the current weather. */
 const isDisabled = (c: Card, weather?: Weather | null) =>
   (c.type === 'water' && weather === 'drought') || (c.type === 'transplant' && weather === 'mud');
-const boost = (c: Card, weather?: Weather | null) =>
-  c.type === 'water' && weather === 'rain' ? ' +2' : c.type === 'pest' && weather === 'heat' ? ' −2' : '';
 
 /** A card in the hand, with its name. It is `away` while the board shows how it would be played. */
 export const handCard = (c: Card, selected: boolean, weather?: Weather | null, away = false): string =>
-  `<button type="button" data-card="${c.id}" aria-pressed="${selected}"${isDisabled(c, weather) || away ? ` class="${away ? 'away' : 'disabled'}"` : ''}>${svg(cardArt(c))}<span>${
-    c.type === 'tree' ? `${c.team === 'native' ? 'Nativo' : 'Exótico'}<span class="sr-only"> de ${c.value}</span>` : CARD_NAME[c.type] + boost(c, weather)}</span></button>`;
+  `<button type="button" data-card="${c.id}" aria-pressed="${selected}"${isDisabled(c, weather) || away ? ` class="${away ? 'away' : 'disabled'}"` : ''}>${svg(cardArt(c, weather))}<span>${
+    c.type === 'tree' ? `${c.team === 'native' ? 'Nativo' : 'Exótico'}<span class="sr-only"> de ${c.value}</span>` : `${CARD_NAME[c.type]} ${boost(c, weather)}`.trim()}</span></button>`;
