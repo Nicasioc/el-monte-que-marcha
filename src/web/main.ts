@@ -9,7 +9,7 @@ import type { Tree, Weather, Team, GameEvent, Move, PlayerView } from '../rules/
 import { forgetLocal, resumeLocal, startLocal } from '../session/local.ts';
 import type { Session } from '../session/session.ts';
 import { slot } from '../session/storage.ts';
-import { teamCardArt, boardSpot, boardTree, definitions, handCard, planMark, weatherArt, winterArt, cardBack, svg } from './cards.ts';
+import { teamCardArt, boardSpot, boardTree, definitions, handCard, planMark, weatherArt, cardBack, svg } from './cards.ts';
 import { createBoard } from './board.ts';
 import type { Rect } from './board.ts';
 import { createStage } from './stage.ts';
@@ -23,29 +23,25 @@ const html = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`
 const TEAM_NAME: Record<Team, string> = { native: 'nativas', exotic: 'exóticas' };
 
 const WEATHER: Record<Weather, [name: string, effect: string]> = {
-  sun: ['Sol', 'No cambia nada.'],
-  rain: ['Lluvia', 'El riego suma 2.'],
-  drought: ['Sequía', 'El riego no suma.'],
-  heat: ['Calor', 'La plaga resta 2.'],
-  wind: ['Viento', 'El incendio quema también un árbol vecino.'],
+  rain: ['Lluvia', 'El riego suma 3.'],
+  drought: ['Sequía', 'El riego no suma y el incendio quema también un árbol vecino.'],
+  heat: ['Calor', 'La plaga resta 3.'],
   mud: ['Barro', 'No se puede trasplantar.'],
-  frost: ['Helada', 'Los árboles de cada mano ya se mezclaron con su mazo. No cambia nada más.'],
-  winter: ['Invierno', 'Termina la partida.'],
+  spring: ['Primavera', 'Los árboles que se plantan valen 1 más.'],
+  frost: ['Helada', 'Los árboles que se plantan valen 1 menos.'],
+  hail: ['Granizo', 'Al salir, los árboles de 4 y 5 pierden 1.'],
+  dew: ['Rocío', 'Al salir, los árboles de 1 y 2 ganan 1.'],
+  regrowth: ['Rebrote', 'Al salir, los árboles quemados vuelven y valen 1.'],
 };
 
 // ---------- What this phone remembers ----------
-const VARIANTS = {
-  winter: ['Final sorpresa', 'El Invierno llega sin aviso en los últimos turnos y termina la partida.'],
-  weather: ['Mazo de clima', `Cada ${CONFIG.weather.turns} turnos cambia el clima, que altera las cartas.`],
-} as const;
-type Variant = keyof typeof VARIANTS;
-type Settings = { count: 2 | 4; names: string[]; hideHands: boolean } & Partial<Record<Variant, boolean>>;
+type Settings = { count: 2 | 4; names: string[]; hideHands: boolean; weather?: boolean };
 const settingsSlot = slot<Settings>('settings');
 const settings = ((): Settings => {
   const s = settingsSlot.load();
-  // Earlier versions saved a single variant.
+  // Earlier versions saved the name of the variant.
   const old = (s ?? {}) as Settings & { mode?: string };
-  if (old.mode === 'winter' || old.mode === 'weather') old[old.mode] = true;
+  if (old.mode === 'weather') old.weather = true;
   delete old.mode;
   return s?.names?.length === 4 ? s : { count: 4, names: ['', '', '', ''], hideHands: true };
 })();
@@ -123,9 +119,7 @@ async function show(next: PlayerView, mine: boolean) {
     if (event.type === 'weather') {
       const [name, effect] = WEATHER[event.weather];
       const place = squareOf('.weather svg');
-      await stage.turnOver(weatherArt(event.weather), { name, effect }, place, event.weather === 'winter' ? null : place);
-    } else if (event.type === 'winter') {
-      await stage.turnOver(winterArt, { name: WEATHER.winter[0], effect: WEATHER.winter[1] }, squareOf('.deck svg'), null);
+      await stage.turnOver(weatherArt(event.weather), { name, effect }, place, place);
     }
     if (session !== showing) return;
 
@@ -138,10 +132,13 @@ async function show(next: PlayerView, mine: boolean) {
     board.zoomBack();
     if (event.type === 'end') {
       stage.finale(TEAMS.map((e) => next.result!.forests[e].trees), next.board.map((a) => a.card.id));
-    } else if (event.type !== 'weather' && event.type !== 'winter') {
+    } else if (event.type !== 'weather') {
       board.bringIntoView(view.board.filter((a) => treesIn(event).includes(a.card.id)));
       const start = from ?? squareOf(`.players li:nth-child(${event.player + 1})`);
       await stage.play(event, before, view.board, start, !mine, view.weather?.card);
+      if (session !== showing) return;
+    } else if (event.changed.length > 0) {
+      await stage.arrive(event.weather, event.changed);
       if (session !== showing) return;
     }
   }
@@ -165,14 +162,9 @@ function squareOf(selector: string): Rect | null {
   return { left: r.left + (r.width - size) / 2, top: r.top + (r.height - size) / 2, size };
 }
 
-function describeVariants(): string {
-  const chosen = (Object.keys(VARIANTS) as Variant[]).filter((k) => settings[k]);
-  return chosen.map((k) => VARIANTS[k][1]).join(' ') || 'Ninguna: las reglas de siempre. Podés sumar una o las dos.';
-}
-
 function start() {
   const names = settings.names.slice(0, settings.count).map((n, i) => n.trim() || `Jugador ${i + 1}`);
-  enter(startLocal(names, { winter: !!settings.winter, weather: !!settings.weather }));
+  enter(startLocal(names, { weather: !!settings.weather }));
   board.recenter(false);
 }
 
@@ -217,7 +209,7 @@ function tap(target: string) {
 
   const mine = possible.filter((j) => 'card' in j && j.card === card);
   if (mine.some((j) => j.type === 'fire' && j.other)) {
-    // With wind you pick two: first the tree, then its neighbour.
+    // In a drought you pick two: first the tree, then its neighbour.
     const [a] = marked;
     const pair = marked.length === 1
       ? mine.find((j) => j.type === 'fire' && j.tree === a && j.other === target)
@@ -265,8 +257,7 @@ function draw() {
   stage.clear();
   const after = proposal ? boardAfter(v, proposal) : v.board;
   app.querySelector('header')!.innerHTML = header(v, after);
-  app.querySelector('.notice')!.textContent = lastMoveEvents(v.events).map((e) => narrate(e, v)).filter(Boolean).join(' ')
-    + (v.winter && v.phase !== 'end' && movesLeft(v) <= CONFIG.winterMoves + 1 ? ' El Invierno puede llegar en cualquier momento.' : '');
+  app.querySelector('.notice')!.textContent = lastMoveEvents(v.events).map((e) => narrate(e, v)).filter(Boolean).join(' ');
   app.querySelector('.hand')!.innerHTML = panel(v);
   // Until it is confirmed, a move is only marked: the trees stay as they are.
   drawBoard(v, proposal?.type === 'tree' ? after : v.board, proposal ? planMarks(proposal, v.board, after) : '');
@@ -294,13 +285,10 @@ function header(v: PlayerView, trees: Tree[]): string {
     </div>${v.weather ? weatherBar(v, v.weather) : ''}`;
 }
 
-function weatherBar(v: PlayerView, { card: c, cardsInDeck, turnsLeft }: NonNullable<PlayerView['weather']>): string {
-  const [name, effect] = c ? WEATHER[c] : ['Sin clima', 'Todavía no salió ninguno.'];
+function weatherBar(v: PlayerView, { card: c, turnsLeft }: NonNullable<PlayerView['weather']>): string {
+  const [name, effect] = c ? WEATHER[c] : ['Sin clima', 'Por ahora no cambia nada.'];
   const turns = turnsLeft === 1 ? 'Cambia después de este turno' : `Cambia en ${turnsLeft} turnos`;
-  // The next weather may be Winter, unless it comes as the surprise ending.
-  const { common, winter } = CONFIG.weather;
-  const mayArrive = !v.winter && common.length + 2 - cardsInDeck + 1 >= winter[0];
-  const when = v.phase === 'end' ? '' : movesLeft(v) <= turnsLeft ? 'Queda hasta el final.' : `${turns}${mayArrive ? ' y puede llegar el Invierno' : ''}.`;
+  const when = v.phase === 'end' ? '' : movesLeft(v) <= turnsLeft ? 'Queda hasta el final.' : `${turns}.`;
   return `<div class="weather">${svg(c ? weatherArt(c) : cardBack)}<p><b>${name}.</b> ${effect} <span>${when}</span></p></div>`;
 }
 
@@ -315,10 +303,9 @@ function narrate(e: GameEvent, v: PlayerView): string {
     case 'water': return `${who} regó un ${tree(e.tree)}.`;
     case 'pest': return `${who} le echó una plaga a un ${tree(e.tree)}.`;
     case 'transplant': return `${who} trasplantó un ${tree(e.a)} y un ${tree(e.b)}.`;
-    case 'fire': return `${who} quemó un ${tree(e.tree)}${e.other ? ` y el viento llevó el fuego a un ${tree(e.other)}` : ''}.`;
+    case 'fire': return `${who} quemó un ${tree(e.tree)}${e.other ? ` y el fuego pasó a un ${tree(e.other)}` : ''}.`;
     case 'discarded': return `${who} no podía jugar y descartó una carta.`;
-    case 'winter': return 'Llegó el Invierno.';
-    case 'weather': return e.weather === 'winter' ? '' : `Cambió el clima: ${WEATHER[e.weather][0].toLowerCase()}.`;
+    case 'weather': return `Cambió el clima: ${WEATHER[e.weather][0].toLowerCase()}.`;
     case 'end': return '';
   }
 }
@@ -329,8 +316,7 @@ function panel(v: PlayerView): string {
     const team = (e: Team) => v.players.filter((j) => j.team === e).map((j) => html(j.name)).join(' y ');
     const [a, b] = TEAMS.map((e) => forests[e].points).sort((x, y) => y - x);
     const byTrees = winner !== 'tie' && a === b;
-    return `${v.winter || v.weather?.card === 'winter' ? `<div class="arrival">${svg(winterArt)}<p><b>Llegó el Invierno.</b> La partida termina acá y lo que quedó en las manos no se juega.</p></div>` : ''}
-      <h2>${winner === 'tie' ? 'Empate' : `Ganaron las ${TEAM_NAME[winner]}`}, ${a} a ${b}</h2>
+    return `<h2>${winner === 'tie' ? 'Empate' : `Ganaron las ${TEAM_NAME[winner]}`}, ${a} a ${b}</h2>
       <p>${byTrees ? 'Empataron en puntos y ganó el monte con más árboles. ' : ''}Nativas: ${team('native')}. Exóticas: ${team('exotic')}.</p>
       <div class="buttons"><button class="primary" data-action="again">Jugar otra vez</button><button class="soft" data-action="home">Cambiar jugadores</button></div>`;
   }
@@ -362,8 +348,8 @@ function hint(v: PlayerView): string {
     case 'water': return v.weather?.card === 'drought' ? 'Con sequía el riego no suma. Podés jugarlo igual o elegir otra carta.' : 'Tocá el árbol que querés regar.';
     case 'pest': return 'Tocá el árbol que querés debilitar.';
     case 'fire':
-      if (v.weather?.card !== 'wind') return 'Tocá el árbol que querés quemar.';
-      return marked.length ? 'Ahora tocá el vecino que también se quema.' : 'Hay viento: se queman dos. Tocá el primero.';
+      if (v.weather?.card !== 'drought') return 'Tocá el árbol que querés quemar.';
+      return marked.length ? 'Ahora tocá el vecino que también se quema.' : 'Con sequía se queman dos. Tocá el primero.';
     case 'transplant':
       if (v.weather?.card === 'mud') return 'Con barro no se puede trasplantar. Elegí otra carta.';
       if (v.board.length < 2) return 'Todavía no hay dos árboles para cambiar. Elegí otra carta.';
@@ -379,8 +365,8 @@ function planMarks(move: Move, before: Tree[], after: Tree[]): string {
     case 'pest': {
       const [a, b] = [find(before, move.tree), find(after, move.tree)];
       const change = move.type === 'water'
-        ? `+${(b.waterings - a.waterings) * CONFIG.waterPoints}`
-        : `−${(b.pests - a.pests) * CONFIG.pestPoints}`;
+        ? `+${b.waterings - a.waterings}`
+        : `−${b.pests - a.pests}`;
       return planMark(move.type, a, a, change);
     }
     case 'fire': return [move.tree, move.other].map((id) => id ? planMark('fire', find(before, id)) : '').join('');
@@ -393,8 +379,8 @@ function drawBoard(v: PlayerView, trees: Tree[], marks: string) {
   const active = !busy && !covered && v.phase !== 'end';
   const type = v.myHand.find((c) => c.id === card)?.type;
   const eligible = new Set<string>();
-  const wind = v.weather?.card === 'wind' && type === 'fire';
-  if (active && wind && marked.length === 1) {
+  const spreads = v.weather?.card === 'drought' && type === 'fire';
+  if (active && spreads && marked.length === 1) {
     const first = v.board.find((a) => a.card.id === marked[0])!;
     v.board.filter((a) => a === first || (!a.burnt && areNeighbours(a, first))).forEach((a) => eligible.add(a.card.id));
   } else if (active && (type === 'water' || type === 'pest' || type === 'fire')) {
@@ -444,9 +430,8 @@ function drawHome() {
         `<label><input type="radio" name="count" id="count-${n}" value="${n}"${n === settings.count ? ' checked' : ''}><span>${n}</span></label>`).join('')}</fieldset>
       <fieldset class="names"><legend>Nombres, en orden de mesa</legend>${settings.names.map((n, i) =>
         `<input id="name-${i}" maxlength="12" autocomplete="off" aria-label="Jugador ${i + 1}" placeholder="Jugador ${i + 1}" value="${html(n)}"${i >= settings.count ? ' hidden' : ''}>`).join('')}</fieldset>
-      <label class="hide-hands"><input type="checkbox" id="hide-hands"${settings.hideHands ? ' checked' : ''}><span>Tapar las cartas entre turnos, para pasarse el teléfono</span></label>
-      <fieldset class="modes"><legend>Variantes a prueba</legend>${Object.entries(VARIANTS).map(([variant, [name]]) =>
-        `<label><input type="checkbox" name="variant" id="variant-${variant}" value="${variant}"${settings[variant as Variant] ? ' checked' : ''}><span>${name}</span></label>`).join('')}<p role="status">${describeVariants()}</p></fieldset>
+      <label class="option"><input type="checkbox" id="hide-hands"${settings.hideHands ? ' checked' : ''}><span>Tapar las cartas entre turnos, para pasarse el teléfono</span></label>
+      <label class="option"><input type="checkbox" id="weather"${settings.weather ? ' checked' : ''}><span>Mazo de clima, a prueba: cada ${CONFIG.weather.turns} turnos cambia el clima, que altera las cartas</span></label>
       <div class="buttons"><button class="primary">Empezar</button><button class="soft help" type="button">Cómo se juega</button></div>
     </form></main>`;
 }
@@ -458,9 +443,8 @@ app.addEventListener('input', (e) => {
     app.querySelectorAll<HTMLInputElement>('.names input').forEach((n, i) => { n.hidden = i >= settings.count; });
   } else if (t.id === 'hide-hands') {
     settings.hideHands = t.checked;
-  } else if (t.name === 'variant') {
-    settings[t.value as Variant] = t.checked;
-    app.querySelector('.modes p')!.textContent = describeVariants();
+  } else if (t.id === 'weather') {
+    settings.weather = t.checked;
   } else if (t.id.startsWith('name-')) {
     settings.names[Number(t.id.slice('name-'.length))] = t.value;
   }

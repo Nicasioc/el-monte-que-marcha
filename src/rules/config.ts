@@ -9,20 +9,19 @@ export const CONFIG = {
   actions: { water: 3, pest: 3, transplant: 4, fire: 2 },
   /** Every starting hand has these. They always include a tree, so whoever opens can plant. */
   startingHand: { trees: 2, actions: 1 },
-  /** In the surprise ending Winter comes after one of the last moves, never after the very last: how many there are. */
-  winterMoves: 6,
   weather: {
-    common: ['sun', 'rain', 'drought', 'heat', 'wind', 'mud'] as const,
+    /** One card of each. There are more than the changes in a game, so some never come up. */
+    cards: ['rain', 'drought', 'heat', 'mud', 'spring', 'frost', 'hail', 'dew', 'regrowth'] as const,
     /**
      * Turns each weather lasts. It is odd so that it does not always change after the same player: nobody is always
      * last, and the turn order stays untouched.
      */
     turns: 3,
-    /** Where in the weather deck each one can come up, counting from 1. */
-    frost: [1, 3] as const,
-    /** A game has 24 moves, so in the last place it never comes up. */
-    winter: [6, 8] as const,
+    /** Printed values of the trees that hail weakens and dew strengthens. */
+    hail: [4, 5],
+    dew: [1, 2],
   },
-  waterPoints: 1,
-  pestPoints: 1,
+  /** What water adds and pest takes, and the same with rain and with heat. */
+  actionPoints: 2,
+  boostedPoints: 3,
 };

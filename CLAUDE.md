@@ -9,7 +9,7 @@ npm run dev         # play it locally
 npm test            # rules tests
 npm run typecheck
 npm run build       # static page in dist/
-npm run simulate    # automatic games to check the balance: [games] [winter] [weather]
+npm run simulate    # automatic games to check the balance: [games] [weather]
 npm run screenshots # the card gallery on a phone and on a computer, in screenshots/
 ```
 
@@ -29,8 +29,8 @@ npm run screenshots # the card gallery on a phone and on a computer, in screensh
 - `src/rules/config.ts`: every number that affects the balance.
 - `src/session`: what sits between the screen and a game. A `Session` gives the current view, takes moves and tells
   when something changes. `local.ts` runs the game on this phone and saves it; online play or bots go here too.
-- `src/web`: the board. It only knows a `Session` and its `PlayerView`, which leaves out other players' hands,
-  the order of the decks and when Winter comes. It never touches a `Game`: previews come from `boardAfter`, which works from the view.
+- `src/web`: the board. It only knows a `Session` and its `PlayerView`, which leaves out other players' hands
+  and the order of the decks. It never touches a `Game`: previews come from `boardAfter`, which works from the view.
   `stage.ts` holds every animation and its timing: the board is drawn as it ends up and moving copies cover it meanwhile.
   `steps.ts` splits a change into the things to show one at a time.
 - `src/gallery`: a page with every card in every state at three sizes, for development only: `gallery.html` under
@@ -49,9 +49,6 @@ npm run screenshots # the card gallery on a phone and on a computer, in screensh
 - Equal points and equal trees is a tie.
 - A saved game outlives the version that wrote it. If the shape of `Game` changes, keep old saves readable;
   `resumeLocal` drops the ones that are not.
-- **Variants** are off by default and can be combined; they are the options of `createGame`. With both, Winter is left out of the
-  weather deck and only comes as the surprise ending.
-  - `winter`: the game ends after one of the last 6 moves, never the very last. The screen only knows that it may happen.
-  - `weather`: 8 cards, one every 3 turns. Frost comes among the first 3 and Winter in place 6, 7 or 8; a game is too short
-    to reach the last one. Frost acts once: the trees in each hand go back into that player's deck, which is shuffled,
-    and they draw as many cards.
+- **Weather deck:** a variant, off by default, set in the options of `createGame`. It has 9 cards, one every 3 turns, so 7
+  come up. Hail, dew and regrowth change the board when they arrive, after the move: their event keeps the trees as they
+  were, and `steps.ts` uses them to show the move on its own first.

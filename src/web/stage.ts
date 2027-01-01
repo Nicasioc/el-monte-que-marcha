@@ -12,7 +12,7 @@ export type Caption = { name: string; effect: string };
 
 /** Milliseconds. Skipping a scene jumps to its end. */
 const TIME = {
-  fromHand: 420, fromName: 560, walk: 1250, wind: 420, 
+  fromHand: 420, fromName: 560, walk: 1250, spread: 420,
   still: 800, turnOver: 420, read: 1300, stow: 320, forest: 420,
 };
 
@@ -225,7 +225,7 @@ export function createStage(board: Board) {
         const other = e.other ? find(e.other) : null;
         const way = other ? { x: other.x - tree.x, y: other.y - tree.y } : { x: 1, y: 0 };
         fire(tree, start, way);
-        if (other) fire(other, start + TIME.wind, way);
+        if (other) fire(other, start + TIME.spread, way);
         break;
       }
     }
@@ -247,6 +247,23 @@ export function createStage(board: Board) {
           fly(cardBack, from, { left: f.left + (f.width - size) / 2, top: f.top + (f.height - size) / 2, size }, ms * 1.4, true);
         } else {
           act(e, before, after, from, ms, weather);
+        }
+      });
+    },
+
+    /** What a weather does to the trees when it comes up. They come as they were before. */
+    arrive(weather: Weather, trees: Tree[]): Promise<void> {
+      if (reduced.matches) return run(() => wait(TIME.still));
+      return run(() => {
+        for (const [i, tree] of trees.entries()) {
+          if (weather === 'dew') {
+            water(tree, i * 60);
+            continue;
+          }
+          const was = asItWas(tree);
+          if (weather === 'hail') go(was, [0, -4, 4, -4, 4, 0].map((r) => ({ transform: `rotate(${r}deg)` })), 320, i * 60);
+          go(was, [{ opacity: 1 }, { opacity: 0 }], 260, 320 + i * 60);
+          dust(board.place(tree), 320 + i * 60);
         }
       });
     },

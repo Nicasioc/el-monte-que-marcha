@@ -11,21 +11,19 @@ Each player belongs to a team, natives or exotics, and has a deck with trees of 
 each other. On your turn you draw a card and play one:
 
 - **Tree** (worth 1 to 5): goes next to any tree on the table, not diagonally.
-- **Water:** a tree gains 1 point.
-- **Pest:** a tree loses 1 point, never going below 0.
+- **Water:** a tree gains 2 points.
+- **Pest:** a tree loses 2 points, never going below 0.
 - **Transplant:** swaps two neighbouring trees.
 - **Fire:** burns a tree. It stays in place, but it is worth 0 and no longer connects the forest.
 
 A forest is a group of trees of the same team that touch side to side. When all the cards have been played, each team
 counts its best forest, and the one with the most points wins. If they are equal, the one with more trees wins.
 
-### Variants
+### Weather deck
 
-- **Surprise ending:** Winter comes without warning after one of the last moves, and ends the game.
-- **Weather deck:** the weather changes every 3 turns and alters the cards. With wind, for example, fire also burns a
-  neighbouring tree. The game ends if Winter arrives.
-
-Both can be played together: the weather changes and Winter comes without warning.
+An optional variant: the weather changes every 3 turns. Some weathers alter the cards while they last, like rain, which
+makes water worth 3, and others touch the trees on the table when they arrive, like hail. There are 9, and 7 come up in
+each game.
 
 ## Run it locally
 

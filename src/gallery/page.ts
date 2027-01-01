@@ -29,22 +29,23 @@ const TEAM: Record<Team, string> = { native: 'Native', exotic: 'Exotic' };
 // Records, so that a new type of card or weather does not compile until it is here.
 const ACTIONS: Record<ActionCard['type'], string> = { water: 'Water', pest: 'Pest', transplant: 'Transplant', fire: 'Fire' };
 const WEATHER: Record<Weather, string> = {
-  sun: 'Sun', rain: 'Rain', drought: 'Drought', heat: 'Heat', wind: 'Wind', mud: 'Mud', frost: 'Frost', winter: 'Winter',
+  rain: 'Rain', drought: 'Drought', heat: 'Heat', mud: 'Mud', spring: 'Spring', frost: 'Frost',
+  hail: 'Hail', dew: 'Dew', regrowth: 'Regrowth',
 };
 
 const TOKENS: [label: string, tree: Tree][] = [
-  ['1 watering', tree('native', 3, { waterings: 1 })],
-  ['1 watering', tree('exotic', 3, { waterings: 1 })],
-  ['3 waterings', tree('native', 5, { waterings: 3 })],
-  ['3 with rain, two digits', tree('exotic', 5, { waterings: 6 })],
-  ['1 pest', tree('native', 2, { pests: 1 })],
-  ['1 pest', tree('exotic', 2, { pests: 1 })],
-  ['3 pests', tree('native', 4, { pests: 3 })],
-  ['3 pests, worth 0', tree('exotic', 1, { pests: 3 })],
-  ['1 watering, 1 pest', tree('native', 1, { waterings: 1, pests: 1 })],
-  ['2 waterings, 1 pest', tree('exotic', 4, { waterings: 2, pests: 1 })],
-  ['3 of each', tree('native', 5, { waterings: 3, pests: 3 })],
-  ['Rain and heat, 3 of each', tree('exotic', 5, { waterings: 6, pests: 6 })],
+  ['1 watering', tree('native', 3, { waterings: 2 })],
+  ['1 watering', tree('exotic', 3, { waterings: 2 })],
+  ['3 waterings', tree('native', 5, { waterings: 6 })],
+  ['3 with rain, two digits', tree('exotic', 5, { waterings: 9 })],
+  ['1 pest', tree('native', 2, { pests: 2 })],
+  ['1 pest', tree('exotic', 3, { pests: 2 })],
+  ['Planted in frost', tree('native', 4, { pests: 1 })],
+  ['3 pests, worth 0', tree('exotic', 1, { pests: 6 })],
+  ['1 watering, 1 pest', tree('native', 1, { waterings: 2, pests: 2 })],
+  ['2 waterings, 1 pest', tree('exotic', 4, { waterings: 4, pests: 2 })],
+  ['3 of each', tree('native', 5, { waterings: 6, pests: 6 })],
+  ['Rain and heat, 3 of each', tree('exotic', 5, { waterings: 9, pests: 9 })],
   ['Burnt', tree('native', 5, { burnt: true })],
   ['Burnt', tree('exotic', 5, { burnt: true })],
   ['Burnt, with tokens', tree('native', 1, { burnt: true, waterings: 2, pests: 1 })],
@@ -71,8 +72,8 @@ const BOARD: [label: string, tree: Tree, state: TreeState][] = [
 ];
 
 const PLANS: [label: string, tree: Tree, mark: string][] = [
-  ['About to be watered', tree('native', 4, tokens), planMark('water', HERE, HERE, '+1')],
-  ['About to get a pest', tree('exotic', 4, tokens), planMark('pest', HERE, HERE, '−1')],
+  ['About to be watered', tree('native', 4, tokens), planMark('water', HERE, HERE, '+2')],
+  ['About to get a pest', tree('exotic', 4, tokens), planMark('pest', HERE, HERE, '−2')],
   ['About to burn', tree('native', 5), planMark('fire', HERE)],
   ['About to move', tree('exotic', 5), planMark('transplant', HERE)],
 ];
@@ -85,6 +86,8 @@ const HAND: [label: string, card: Card, selected: boolean, weather?: Weather][] 
   ['Transplant, no effect in mud', action('transplant'), false, 'mud'],
   ['Water with rain', action('water'), false, 'rain'],
   ['Pest with heat', action('pest'), false, 'heat'],
+  ['Tree in spring', treeCard('native', 5), false, 'spring'],
+  ['Tree in frost', treeCard('exotic', 5), false, 'frost'],
 ];
 
 /** More trees than a game has, on a board 11 wide. */

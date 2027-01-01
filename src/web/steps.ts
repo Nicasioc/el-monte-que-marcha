@@ -13,8 +13,12 @@ export function stepsBetween(before: PlayerView, after: PlayerView): Step[] | nu
   const fresh = after.events.slice(seen);
   if (fresh.length === 0 || lastMoveEvents(after.events).length !== fresh.length) return null;
   let { weather } = before;
+  const arrival = fresh.find((e) => e.type === 'weather');
+  const previous = new Map(arrival?.changed.map((a) => [a.card.id, a]));
+  // Until the weather comes up, the trees it touches look as they were.
+  let board = after.board.map((a) => previous.get(a.card.id) ?? a);
   return fresh.map((event, i) => {
-    if (event.type === 'weather') weather = after.weather;
+    if (event.type === 'weather') ({ weather, board } = after);
     if (i === fresh.length - 1) return { event, view: after };
     return {
       event,
@@ -23,6 +27,7 @@ export function stepsBetween(before: PlayerView, after: PlayerView): Step[] | nu
         phase: 'play',
         turn: before.turn,
         weather,
+        board,
         events: after.events.slice(0, seen + i + 1),
         result: null,
       },

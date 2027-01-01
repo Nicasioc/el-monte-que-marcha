@@ -1,5 +1,5 @@
 // The cards are the SVG files in the `cards` folder. To change a drawing, just replace its file.
-import { CONFIG, strength } from '../rules/index.ts';
+import { actionPoints, strength } from '../rules/index.ts';
 import type { ActionCard, Tree, Card, Weather, Team } from '../rules/index.ts';
 import { CELL } from './board.ts';
 
@@ -19,15 +19,20 @@ const use = (name: string, x = 0, y = 0, side = 100) =>
 
 const treeName = (team: Team, value: number) => `${team === 'native' ? 'native' : 'exotic'}-${value}`;
 
-/** What a card adds or takes, when the weather makes it different from what its drawing says. */
-const boost = (c: Card, weather?: Weather | null) =>
-  c.type === 'water' && weather === 'rain' ? '+2' : c.type === 'pest' && weather === 'heat' ? '−2' : '';
+/** What a card adds or takes now. For water and pest it covers the number of the drawing. */
+function points(c: Card, weather?: Weather | null): { kind: 'water' | 'pest'; text: string } | null {
+  if (c.type === 'water') return { kind: 'water', text: `+${actionPoints('water', weather)}` };
+  if (c.type === 'pest') return { kind: 'pest', text: `−${actionPoints('pest', weather)}` };
+  if (c.type === 'tree' && weather === 'spring') return { kind: 'water', text: '+1' };
+  if (c.type === 'tree' && weather === 'frost') return { kind: 'pest', text: '−1' };
+  return null;
+}
 
-/** A card as drawn, except for its number when the weather changes it. */
+/** A card as drawn, with what it adds or takes now. */
 export const cardArt = (c: Card, weather?: Weather | null): string => {
-  const number = boost(c, weather);
+  const extra = points(c, weather);
   return use(c.type === 'tree' ? treeName(c.team, c.value) : c.type)
-    + (number && `<g class="chip ${c.type}"><circle cx="79" cy="79" r="18"/><text x="79" y="86" font-size="21">${number}</text></g>`);
+    + (extra ? `<g class="chip ${extra.kind}"><circle cx="79" cy="79" r="18"/><text x="79" y="86" font-size="21">${extra.text}</text></g>` : '');
 };
 
 /** A small label against the right edge of a card. The text fills it, so that it can be read on a small board. */
@@ -49,18 +54,16 @@ export function treeArt(a: Tree): string {
   if (a.burnt) {
     return `${card}${scorch(a.card.team)}${use('token-fire', 36, 36, 52)}`;
   }
-  const { waterPoints, pestPoints } = CONFIG;
   const chips: [kind: string, text: string][] = [];
-  if (a.pests) chips.push(['pest', `−${a.pests * pestPoints}`]);
-  if (a.waterings) chips.push(['water', `+${a.waterings * waterPoints}`]);
+  if (a.pests) chips.push(['pest', `−${a.pests}`]);
+  if (a.waterings) chips.push(['water', `+${a.waterings}`]);
   if (chips.length === 0) return card;
   return card + chips.map(([kind, text], i) => chip(kind, text, 32.5 - i * 30.5, 30)).join('')
     + chip('total', `=${strength(a)}`, 63, 35);
 }
 
 export const cardBack = use('back');
-export const winterArt = use('winter');
-export const weatherArt = (c: Weather): string => use(c === 'winter' ? c : `weather-${c}`);
+export const weatherArt = (c: Weather): string => use(`weather-${c}`);
 export const teamCardArt = (e: Team): string => use(e === 'native' ? 'team-native' : 'team-exotic');
 
 export const svg = (art: string): string => `<svg viewBox="0 0 100 100" aria-hidden="true">${art}</svg>`;
@@ -106,6 +109,9 @@ const isDisabled = (c: Card, weather?: Weather | null) =>
   (c.type === 'water' && weather === 'drought') || (c.type === 'transplant' && weather === 'mud');
 
 /** A card in the hand, with its name. */
-export const handCard = (c: Card, selected: boolean, weather?: Weather | null): string =>
-  `<button type="button" data-card="${c.id}" aria-pressed="${selected}"${isDisabled(c, weather) ? ' class="disabled"' : ''}>${svg(cardArt(c, weather))}<span>${
-    c.type === 'tree' ? `${c.team === 'native' ? 'Nativo' : 'Exótico'}<span class="sr-only"> de ${c.value}</span>` : `${CARD_NAME[c.type]} ${boost(c, weather)}`.trim()}</span></button>`;
+export const handCard = (c: Card, selected: boolean, weather?: Weather | null): string => {
+  const extra = points(c, weather)?.text ?? '';
+  const name = c.type === 'tree'
+    ? `${c.team === 'native' ? 'Nativo' : 'Exótico'}<span class="sr-only"> de ${c.value}</span>` : CARD_NAME[c.type];
+  return `<button type="button" data-card="${c.id}" aria-pressed="${selected}"${isDisabled(c, weather) ? ' class="disabled"' : ''}>${svg(cardArt(c, weather))}<span>${`${name} ${extra}`.trim()}</span></button>`;
+};
