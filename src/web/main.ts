@@ -353,13 +353,15 @@ app.addEventListener('submit', (e) => {
   e.preventDefault();
   start();
 });
-/** Milliseconds. Taps closer together than this are one burst. */
-const BURST = 600;
-let lastTap = -BURST;
+/** Milliseconds after tapping any button in which the next hand stays hidden. */
+const REVEAL_WAIT = 600;
+let lastTap = -REVEAL_WAIT;
 app.addEventListener('click', (e) => {
   const b = (e.target as Element).closest('button');
   if (!b) return;
-  const inBurst = e.timeStamp - lastTap < BURST;
+  // "Ver mis cartas" can come up right under the button just tapped: a double tap must not show the next player's hand.
+  // A tap ignored here does not start the wait again.
+  if (b.dataset.action === 'reveal' && e.timeStamp - lastTap < REVEAL_WAIT) return;
   lastTap = e.timeStamp;
   if (b.dataset.card) selectCard(b.dataset.card);
   else if (b.classList.contains('recenter')) board.recenter();
@@ -372,8 +374,6 @@ app.addEventListener('click', (e) => {
     case 'again': start(); break;
     case 'home': quit(); break;
     case 'reveal':
-      // This button can come up right under the one just tapped: a double tap must not show the next player's hand.
-      if (inBurst) break;
       covered = false;
       draw();
       break;
