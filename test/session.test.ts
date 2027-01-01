@@ -22,7 +22,7 @@ const pick = (v: PlayerView, n: number): Move => {
   return options[n % options.length]!;
 };
 
-const ENDINGS: Record<string, GameOptions> = { normal: {}, winter: { winter: true }, weather: { weather: true } };
+const ENDINGS: Record<string, GameOptions> = { normal: {}, ownTrees: { ownTrees: true }, winter: { winter: true }, weather: { weather: true } };
 
 for (const [ending, options] of Object.entries(ENDINGS)) {
   test(`a session plays whole games without showing any secret (${ending})`, async () => {
@@ -43,7 +43,7 @@ for (const [ending, options] of Object.entries(ENDINGS)) {
           const hidden = [...game.deck, ...game.players.filter((_, i) => i !== v.me).flatMap((j) => j.hand)];
           const text = JSON.stringify(v);
           for (const c of hidden) assert.ok(!text.includes(`"id":"${c.id}"`), `${c.id} is visible`);
-          v.players.forEach((j, i) => assert.equal(j.team, i === v.me ? v.myTeam : null));
+          v.players.forEach((j, i) => assert.equal(j.team, i === v.me || options.ownTrees ? game.players[i]!.team : null));
           await session.play(pick(v, seed * 31 + step * 17));
         }
         const last = seen.at(-1)!;

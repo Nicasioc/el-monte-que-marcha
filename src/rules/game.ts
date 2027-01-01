@@ -37,15 +37,19 @@ function createWeatherDeck(rng: number): { deck: Weather[]; rng: number } {
 }
 
 export function createGame(names: string[], seed: number, options: GameOptions = {}): Game {
-  if (options.winter && options.weather) throw new InvalidMove('The weather deck already has its own Winter.');
+  if ([options.ownTrees, options.winter, options.weather].filter(Boolean).length > 1) {
+    throw new InvalidMove('Variants cannot be combined.');
+  }
   if (names.length !== 2 && names.length !== 4) {
     throw new InvalidMove('The game is for 2 or 4 players.');
   }
   const deck = createDeck();
   let rng = shuffle(deck, seed | 0);
   // With 2 players there is one card per team, so they never end up on the same one.
-  const teams: Team[] = names.length === 2 ? [...TEAMS] : [...TEAMS, ...TEAMS];
+  let teams: Team[] = names.length === 2 ? [...TEAMS] : [...TEAMS, ...TEAMS];
   rng = shuffle(teams, rng);
+  // When teams are known, teammates sit facing each other, so the two teams take turns.
+  if (options.ownTrees) teams = teams.map((_, i) => (i % 2 === 0 ? teams[0]! : TEAMS.find((e) => e !== teams[0])!));
   const r = nextRandom(rng);
 
   const p: Game = {
@@ -53,6 +57,7 @@ export function createGame(names: string[], seed: number, options: GameOptions =
     players: names.map((name, i) => ({ name, team: teams[i]!, hand: [] })),
     turn: Math.floor(r.value * names.length),
     deck,
+    ownTrees: options.ownTrees ?? false,
     winter: options.winter ?? false,
     weather: null,
     board: [],
@@ -60,6 +65,7 @@ export function createGame(names: string[], seed: number, options: GameOptions =
     result: null,
     rng: r.state,
   };
+  if (p.ownTrees) stackOwnTrees(p);
   const startingCount = p.winter ? CONFIG.startingCardsWithWinter[names.length]! : CONFIG.startingCards;
   for (const j of p.players) j.hand = withoutWinter(takeCards(p, startingCount));
   startTurn(p);
@@ -74,6 +80,39 @@ export function createGame(names: string[], seed: number, options: GameOptions =
     p.weather = { deck: cards, card: null, turnsLeft: CONFIG.weather.turns };
   }
   return p;
+}
+
+/**
+ * Gives each player their share, trees of their team and as many actions as the rest, by ordering the deck. Turns always
+ * alternate and take one card each, so every card reaches its owner. Nothing may draw out of turn or shuffle it again:
+ * that is why the starting hands come with trees.
+ */
+function stackOwnTrees(p: Game): void {
+  const { values, startingTrees } = CONFIG.ownTrees;
+  const count = p.players.length;
+  const actions = p.deck.filter((c) => c.type !== 'tree');
+  const actionsEach = actions.length / count;
+  const trees = { native: [] as Card[], exotic: [] as Card[] };
+  for (const team of TEAMS) {
+    const all = p.deck.filter((c) => c.type === 'tree' && c.team === team);
+    for (const value of values) {
+      trees[team].push(...all.splice(all.findIndex((c) => c.type === 'tree' && c.value === value), 1) as Card[]);
+    }
+    p.rng = shuffle(trees[team], p.rng);
+  }
+  const shares = p.players.map(({ team }) => {
+    const own = trees[team].splice(0, (values.length * 2) / count);
+    const rest = actions.splice(0, actionsEach) as Card[];
+    const hand = [...own.splice(0, startingTrees), ...rest.splice(0, CONFIG.startingCards - startingTrees)];
+    const later = [...own, ...rest];
+    p.rng = shuffle(later, p.rng);
+    return { hand, later };
+  });
+  const order = shares.flatMap((s) => s.hand);
+  for (let i = 0; i < shares[0]!.later.length; i++) {
+    for (let k = 0; k < count; k++) order.push(shares[(p.turn + k) % count]!.later[i]!);
+  }
+  p.deck = order.reverse();
 }
 
 /** Takes cards from the top of the deck, or as many as there are. */
@@ -297,9 +336,10 @@ export function viewFor(p: Game, me: number): PlayerView {
     players: p.players.map((j, i) => ({
       name: j.name,
       cards: j.hand.length,
-      team: i === me || p.phase === 'end' ? j.team : null,
+      team: i === me || p.ownTrees || p.phase === 'end' ? j.team : null,
     })),
     cardsInDeck: p.deck.length,
+    ownTrees: p.ownTrees ?? false,
     winter: p.winter,
     weather: p.weather ? {
       card: p.weather.card,

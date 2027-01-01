@@ -53,6 +53,8 @@ export type Game = {
   players: Player[];
   turn: number;
   deck: (Card | WinterCard)[];
+  /** Whether each player only gets trees of their team, with the teams in plain sight. Missing in older saves. */
+  ownTrees?: boolean;
   /** Whether the Winter card is in play. */
   winter: boolean;
   /** Optional: the weather deck. */
@@ -64,7 +66,7 @@ export type Game = {
 };
 
 /** The variants. They cannot be combined. */
-export type GameOptions = { winter?: boolean; weather?: boolean };
+export type GameOptions = { ownTrees?: boolean; winter?: boolean; weather?: boolean };
 
 export type Move =
   | { type: 'tree'; card: string; x: number; y: number }
@@ -75,7 +77,7 @@ export type Move =
   /** Only legal when no card in hand can be played. */
   | { type: 'discard'; card: string };
 
-/** What one player can see: no other hands, no other teams, no deck order. */
+/** What one player can see: no other hands and no deck order. Other teams, only at the end or with `ownTrees`. */
 export type PlayerView = {
   me: number;
   phase: Game['phase'];
@@ -84,6 +86,7 @@ export type PlayerView = {
   myHand: Card[];
   players: { name: string; cards: number; team: Team | null }[];
   cardsInDeck: number;
+  ownTrees: boolean;
   winter: boolean;
   weather: { card: Weather | null; cardsInDeck: number; turnsLeft: number } | null;
   board: Tree[];

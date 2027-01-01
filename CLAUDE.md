@@ -9,7 +9,7 @@ npm run dev         # play it locally
 npm test            # rules tests
 npm run typecheck
 npm run build       # static page in dist/
-npm run simulate    # automatic games to check the balance: [games] [winter|weather]
+npm run simulate    # automatic games to check the balance: [games] [ownTrees|winter|weather]
 npm run screenshots # the card gallery on a phone and on a computer, in screenshots/
 ```
 
@@ -47,7 +47,9 @@ npm run screenshots # the card gallery on a phone and on a computer, in screensh
 - Equal points and equal trees is a tie.
 - A saved game outlives the version that wrote it. If the shape of `Game` changes, keep old saves readable;
   `resumeLocal` drops the ones that are not.
-- **Variants** are off by default and cannot be combined; they are the `winter` and `weather` options of `createGame`.
+- **Variants** are off by default and cannot be combined; they are the options of `createGame`.
+  - `ownTrees`: each player has a share of their own, which `createGame` stacks into the one deck in turn order. Anything
+    that draws out of turn or reshuffles would break it. Teams are visible and, with 4 players, sit alternated.
   - `winter`: with 4 players, hands start with 2 cards instead of 3.
   - `weather`: 8 cards. Frost comes among the first 3 and Winter in place 4, 5 or 6. Frost acts once, replacing the
     trees in every hand; those the deck cannot replace are kept.
