@@ -24,7 +24,9 @@ export type Tree = {
   card: TreeCard;
   x: number;
   y: number;
+  /** Points added, by water or by the weather. */
   waterings: number;
+  /** Points taken, by pests or by the weather. */
   pests: number;
   burnt: boolean;
 };

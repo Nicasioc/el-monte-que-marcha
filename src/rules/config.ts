@@ -21,6 +21,7 @@ export const CONFIG = {
     hail: [4, 5],
     dew: [1, 2],
   },
-  waterPoints: 1,
-  pestPoints: 1,
+  /** What water adds and pest takes, and the same with rain and with heat. */
+  actionPoints: 2,
+  boostedPoints: 3,
 };

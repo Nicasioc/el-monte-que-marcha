@@ -86,7 +86,7 @@ test('water and pest add up, never below 0', () => {
   assert.equal(strength(tree('native', 1, 0, 0, { pests: 3 })), 0);
   const water = actionCard('water');
   const p = setUp([tree('native', 2, 0, 0)], [water]);
-  assert.equal(strength(play(p, 0, { type: 'water', card: water.id, tree: p.board[0]!.card.id }).board[0]!), 3);
+  assert.equal(strength(play(p, 0, { type: 'water', card: water.id, tree: p.board[0]!.card.id }).board[0]!), 4);
 });
 
 test('a transplant swaps two neighbours and tokens travel with the tree', () => {
@@ -128,7 +128,7 @@ const withWeather = (p: Game, card: Weather | null, deck: Weather[] = ['rain'], 
   ({ ...p, weather: { deck, card, turnsLeft } });
 
 test('rain, drought and heat change what water and pest are worth', () => {
-  const cases = [['rain', 'water', 5], ['drought', 'water', 3], [null, 'water', 4], ['heat', 'pest', 1], [null, 'pest', 2]] as const;
+  const cases = [['rain', 'water', 6], ['drought', 'water', 3], [null, 'water', 5], ['heat', 'pest', 0], [null, 'pest', 1]] as const;
   for (const [weather, type, expected] of cases) {
     const c = actionCard(type);
     const p = withWeather(setUp([tree('native', 3, 0, 0)], [c]), weather);
@@ -186,7 +186,7 @@ test('hail, dew and regrowth act once on the board when they come up', () => {
     // It does not act again while it lasts.
     const c = q.players[1]!.hand[0]!;
     const r = play(q, 1, { type: 'pest', card: c.id, tree: p.board[2]!.card.id });
-    assert.deepEqual(r.board.map(strength), expected.with(2, 2), weather);
+    assert.deepEqual(r.board.map(strength), expected.with(2, 1), weather);
   }
 });
 

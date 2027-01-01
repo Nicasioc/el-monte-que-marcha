@@ -23,9 +23,9 @@ const html = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`
 const TEAM_NAME: Record<Team, string> = { native: 'nativas', exotic: 'exóticas' };
 
 const WEATHER: Record<Weather, [name: string, effect: string]> = {
-  rain: ['Lluvia', 'El riego suma 2.'],
+  rain: ['Lluvia', 'El riego suma 3.'],
   drought: ['Sequía', 'El riego no suma y el incendio quema también un árbol vecino.'],
-  heat: ['Calor', 'La plaga resta 2.'],
+  heat: ['Calor', 'La plaga resta 3.'],
   mud: ['Barro', 'No se puede trasplantar.'],
   spring: ['Primavera', 'Los árboles que se plantan valen 1 más.'],
   frost: ['Helada', 'Los árboles que se plantan valen 1 menos.'],
@@ -365,8 +365,8 @@ function planMarks(move: Move, before: Tree[], after: Tree[]): string {
     case 'pest': {
       const [a, b] = [find(before, move.tree), find(after, move.tree)];
       const change = move.type === 'water'
-        ? `+${(b.waterings - a.waterings) * CONFIG.waterPoints}`
-        : `−${(b.pests - a.pests) * CONFIG.pestPoints}`;
+        ? `+${b.waterings - a.waterings}`
+        : `−${b.pests - a.pests}`;
       return planMark(move.type, a, a, change);
     }
     case 'fire': return [move.tree, move.other].map((id) => id ? planMark('fire', find(before, id)) : '').join('');

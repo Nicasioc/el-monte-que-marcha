@@ -121,6 +121,10 @@ function isTouched(a: Tree, weather: Weather): boolean {
 /** What a move needs to change the board: only what everyone can see. */
 type Table = { board: Tree[]; weather: { card: Weather | null } | null };
 
+/** What water adds or pest takes. In a drought water adds nothing, whatever its card says. */
+export const actionPoints = (type: 'water' | 'pest', weather?: Weather | null): number =>
+  weather === (type === 'water' ? 'rain' : 'heat') ? CONFIG.boostedPoints : CONFIG.actionPoints;
+
 /** Trees that can burn along with the chosen one in a drought. */
 const fireReach = (p: Table, a: Tree): Tree[] =>
   p.weather?.card === 'drought' ? p.board.filter((b) => !b.burnt && areNeighbours(a, b)) : [];
@@ -177,8 +181,8 @@ function applyToBoard(p: Table, player: number, card: Card, move: Move): GameEve
     case 'water':
     case 'pest': {
       const tree = findTree(p, move.tree);
-      if (move.type === 'water') tree.waterings += weather === 'rain' ? 2 : weather === 'drought' ? 0 : 1;
-      else tree.pests += weather === 'heat' ? 2 : 1;
+      if (move.type === 'water') tree.waterings += weather === 'drought' ? 0 : actionPoints('water', weather);
+      else tree.pests += actionPoints('pest', weather);
       return { type: move.type, player, tree: move.tree };
     }
     case 'fire': {

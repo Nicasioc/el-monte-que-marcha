@@ -1,11 +1,9 @@
-import { CONFIG } from './config.ts';
 import { TEAMS } from './types.ts';
 import type { Tree, Team, Forest, Result } from './types.ts';
 
 export function strength(a: Tree): number {
   if (a.burnt) return 0;
-  const { waterPoints, pestPoints } = CONFIG;
-  return Math.max(0, a.card.value + a.waterings * waterPoints - a.pests * pestPoints);
+  return Math.max(0, a.card.value + a.waterings - a.pests);
 }
 
 export const areNeighbours = (a: { x: number; y: number }, b: { x: number; y: number }): boolean =>

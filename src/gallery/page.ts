@@ -34,18 +34,18 @@ const WEATHER: Record<Weather, string> = {
 };
 
 const TOKENS: [label: string, tree: Tree][] = [
-  ['1 watering', tree('native', 3, { waterings: 1 })],
-  ['1 watering', tree('exotic', 3, { waterings: 1 })],
-  ['3 waterings', tree('native', 5, { waterings: 3 })],
-  ['3 with rain, two digits', tree('exotic', 5, { waterings: 6 })],
-  ['1 pest', tree('native', 2, { pests: 1 })],
-  ['1 pest', tree('exotic', 2, { pests: 1 })],
-  ['3 pests', tree('native', 4, { pests: 3 })],
-  ['3 pests, worth 0', tree('exotic', 1, { pests: 3 })],
-  ['1 watering, 1 pest', tree('native', 1, { waterings: 1, pests: 1 })],
-  ['2 waterings, 1 pest', tree('exotic', 4, { waterings: 2, pests: 1 })],
-  ['3 of each', tree('native', 5, { waterings: 3, pests: 3 })],
-  ['Rain and heat, 3 of each', tree('exotic', 5, { waterings: 6, pests: 6 })],
+  ['1 watering', tree('native', 3, { waterings: 2 })],
+  ['1 watering', tree('exotic', 3, { waterings: 2 })],
+  ['3 waterings', tree('native', 5, { waterings: 6 })],
+  ['3 with rain, two digits', tree('exotic', 5, { waterings: 9 })],
+  ['1 pest', tree('native', 2, { pests: 2 })],
+  ['1 pest', tree('exotic', 3, { pests: 2 })],
+  ['Planted in frost', tree('native', 4, { pests: 1 })],
+  ['3 pests, worth 0', tree('exotic', 1, { pests: 6 })],
+  ['1 watering, 1 pest', tree('native', 1, { waterings: 2, pests: 2 })],
+  ['2 waterings, 1 pest', tree('exotic', 4, { waterings: 4, pests: 2 })],
+  ['3 of each', tree('native', 5, { waterings: 6, pests: 6 })],
+  ['Rain and heat, 3 of each', tree('exotic', 5, { waterings: 9, pests: 9 })],
   ['Burnt', tree('native', 5, { burnt: true })],
   ['Burnt', tree('exotic', 5, { burnt: true })],
   ['Burnt, with tokens', tree('native', 1, { burnt: true, waterings: 2, pests: 1 })],
@@ -72,8 +72,8 @@ const BOARD: [label: string, tree: Tree, state: TreeState][] = [
 ];
 
 const PLANS: [label: string, tree: Tree, mark: string][] = [
-  ['About to be watered', tree('native', 4, tokens), planMark('water', HERE, HERE, '+1')],
-  ['About to get a pest', tree('exotic', 4, tokens), planMark('pest', HERE, HERE, '−1')],
+  ['About to be watered', tree('native', 4, tokens), planMark('water', HERE, HERE, '+2')],
+  ['About to get a pest', tree('exotic', 4, tokens), planMark('pest', HERE, HERE, '−2')],
   ['About to burn', tree('native', 5), planMark('fire', HERE)],
   ['About to move', tree('exotic', 5), planMark('transplant', HERE)],
 ];
