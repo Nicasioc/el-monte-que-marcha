@@ -49,6 +49,7 @@ npm run screenshots # the card gallery on a phone and on a computer, in screensh
 - Equal points and equal trees is a tie.
 - A saved game outlives the version that wrote it. If the shape of `Game` changes, keep old saves readable;
   `resumeLocal` drops the ones that are not.
-- **Weather deck:** a variant, off by default, set in the options of `createGame`. It has 9 cards, one every 3 turns, so 7
-  come up. Hail, dew and regrowth change the board when they arrive, after the move: their event keeps the trees as they
-  were, and `steps.ts` uses them to show the move on its own first.
+- **Weather deck:** part of the game unless the players turn it off on the home screen. `createGame` only adds it when
+  its options ask for it. It has 9 cards, one every 3 turns, so 7 come up. Hail, dew and regrowth change the board when
+  they arrive, after the move: their event keeps the trees as they were, and `steps.ts` uses them to show the move on its
+  own first.
