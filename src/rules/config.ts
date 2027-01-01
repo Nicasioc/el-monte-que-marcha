@@ -18,10 +18,8 @@ export const CONFIG = {
      * last, and the turn order stays untouched.
      */
     turns: 3,
-    /** Where in the weather deck each one can come up, counting from 1. */
+    /** Where in the weather deck Frost can come up, counting from 1. */
     frost: [1, 3] as const,
-    /** A game has 24 moves, so in the last place it never comes up. */
-    winter: [6, 8] as const,
   },
   waterPoints: 1,
   pestPoints: 1,

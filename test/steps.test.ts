@@ -32,7 +32,7 @@ test('every move is told one thing at a time, in order, and ends in the real vie
       }
     }
   }
-  for (const kind of ['', 'end', 'winter+end', 'weather', 'weather+end']) assert.ok(kinds.has(kind), `no game had "${kind}"`);
+  for (const kind of ['', 'end', 'winter+end', 'weather']) assert.ok(kinds.has(kind), `no game had "${kind}"`);
 });
 
 test('a view that is not one move later is only shown', async () => {

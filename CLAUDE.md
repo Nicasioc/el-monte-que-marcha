@@ -49,9 +49,7 @@ npm run screenshots # the card gallery on a phone and on a computer, in screensh
 - Equal points and equal trees is a tie.
 - A saved game outlives the version that wrote it. If the shape of `Game` changes, keep old saves readable;
   `resumeLocal` drops the ones that are not.
-- **Variants** are off by default and can be combined; they are the options of `createGame`. With both, Winter is left out of the
-  weather deck and only comes as the surprise ending.
+- **Variants** are off by default and can be combined; they are the options of `createGame`.
   - `winter`: the game ends after one of the last 6 moves, never the very last. The screen only knows that it may happen.
-  - `weather`: 8 cards, one every 3 turns. Frost comes among the first 3 and Winter in place 6, 7 or 8; a game is too short
-    to reach the last one. Frost acts once: the trees in each hand go back into that player's deck, which is shuffled,
-    and they draw as many cards.
+  - `weather`: 7 cards, one every 3 turns, so all of them come up. Frost comes among the first 3 and acts once: the trees
+    in each hand go back into that player's deck, which is shuffled, and they draw as many cards.

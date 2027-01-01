@@ -23,9 +23,9 @@ counts its best forest, and the one with the most points wins. If they are equal
 
 - **Surprise ending:** Winter comes without warning after one of the last moves, and ends the game.
 - **Weather deck:** the weather changes every 3 turns and alters the cards. With wind, for example, fire also burns a
-  neighbouring tree. The game ends if Winter arrives.
+  neighbouring tree.
 
-Both can be played together: the weather changes and Winter comes without warning.
+Both can be played together.
 
 ## Run it locally
 

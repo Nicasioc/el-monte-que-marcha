@@ -154,3 +154,16 @@ test('slots share one key, keep each other and survive a full or missing storage
   assert.equal(settings.load(), null);
   settings.save({ count: 2 });
 });
+
+test('a game saved with a Winter card in the weather deck can be finished without it', async () => {
+  const store = memory();
+  startLocal(names(2), { weather: true }, store, 5);
+  const saved = store.load()!;
+  saved.weather!.deck.splice(1, 0, 'winter' as never);
+  store.save(saved);
+  const session = resumeLocal(store)!;
+  let moves = 0;
+  for (; session.view().phase !== 'end'; moves++) await session.play(pick(session.view(), moves));
+  assert.equal(moves, 24);
+  assert.ok(session.view().result);
+});

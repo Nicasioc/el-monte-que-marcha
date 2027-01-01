@@ -5,8 +5,8 @@ export type TreeCard = { id: string; type: 'tree'; team: Team; value: number };
 export type ActionCard = { id: string; type: 'water' | 'pest' | 'transplant' | 'fire' };
 export type Card = TreeCard | ActionCard;
 
-/** `frost` swaps the trees in every hand once; `winter` ends the game. */
-export type Weather = 'sun' | 'rain' | 'drought' | 'heat' | 'wind' | 'mud' | 'frost' | 'winter';
+/** `frost` swaps the trees in every hand once. */
+export type Weather = 'sun' | 'rain' | 'drought' | 'heat' | 'wind' | 'mud' | 'frost';
 export type WeatherState = {
   /** The next card is the last one in the list. */
   deck: Weather[];
@@ -60,7 +60,7 @@ export type Game = {
   rng: number;
 };
 
-/** The variants. With both, Winter only comes as the surprise ending. */
+/** The variants. They can be combined. */
 export type GameOptions = { winter?: boolean; weather?: boolean };
 
 export type Move =

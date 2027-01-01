@@ -30,7 +30,6 @@ const WEATHER: Record<Weather, [name: string, effect: string]> = {
   wind: ['Viento', 'El incendio quema también un árbol vecino.'],
   mud: ['Barro', 'No se puede trasplantar.'],
   frost: ['Helada', 'Los árboles de cada mano ya se mezclaron con su mazo. No cambia nada más.'],
-  winter: ['Invierno', 'Termina la partida.'],
 };
 
 // ---------- What this phone remembers ----------
@@ -123,9 +122,9 @@ async function show(next: PlayerView, mine: boolean) {
     if (event.type === 'weather') {
       const [name, effect] = WEATHER[event.weather];
       const place = squareOf('.weather svg');
-      await stage.turnOver(weatherArt(event.weather), { name, effect }, place, event.weather === 'winter' ? null : place);
+      await stage.turnOver(weatherArt(event.weather), { name, effect }, place, place);
     } else if (event.type === 'winter') {
-      await stage.turnOver(winterArt, { name: WEATHER.winter[0], effect: WEATHER.winter[1] }, squareOf('.deck svg'), null);
+      await stage.turnOver(winterArt, { name: 'Invierno', effect: 'Termina la partida.' }, squareOf('.deck svg'), null);
     }
     if (session !== showing) return;
 
@@ -294,13 +293,10 @@ function header(v: PlayerView, trees: Tree[]): string {
     </div>${v.weather ? weatherBar(v, v.weather) : ''}`;
 }
 
-function weatherBar(v: PlayerView, { card: c, cardsInDeck, turnsLeft }: NonNullable<PlayerView['weather']>): string {
+function weatherBar(v: PlayerView, { card: c, turnsLeft }: NonNullable<PlayerView['weather']>): string {
   const [name, effect] = c ? WEATHER[c] : ['Sin clima', 'Todavía no salió ninguno.'];
   const turns = turnsLeft === 1 ? 'Cambia después de este turno' : `Cambia en ${turnsLeft} turnos`;
-  // The next weather may be Winter, unless it comes as the surprise ending.
-  const { common, winter } = CONFIG.weather;
-  const mayArrive = !v.winter && common.length + 2 - cardsInDeck + 1 >= winter[0];
-  const when = v.phase === 'end' ? '' : movesLeft(v) <= turnsLeft ? 'Queda hasta el final.' : `${turns}${mayArrive ? ' y puede llegar el Invierno' : ''}.`;
+  const when = v.phase === 'end' ? '' : movesLeft(v) <= turnsLeft ? 'Queda hasta el final.' : `${turns}.`;
   return `<div class="weather">${svg(c ? weatherArt(c) : cardBack)}<p><b>${name}.</b> ${effect} <span>${when}</span></p></div>`;
 }
 
@@ -318,7 +314,7 @@ function narrate(e: GameEvent, v: PlayerView): string {
     case 'fire': return `${who} quemó un ${tree(e.tree)}${e.other ? ` y el viento llevó el fuego a un ${tree(e.other)}` : ''}.`;
     case 'discarded': return `${who} no podía jugar y descartó una carta.`;
     case 'winter': return 'Llegó el Invierno.';
-    case 'weather': return e.weather === 'winter' ? '' : `Cambió el clima: ${WEATHER[e.weather][0].toLowerCase()}.`;
+    case 'weather': return `Cambió el clima: ${WEATHER[e.weather][0].toLowerCase()}.`;
     case 'end': return '';
   }
 }
@@ -329,7 +325,7 @@ function panel(v: PlayerView): string {
     const team = (e: Team) => v.players.filter((j) => j.team === e).map((j) => html(j.name)).join(' y ');
     const [a, b] = TEAMS.map((e) => forests[e].points).sort((x, y) => y - x);
     const byTrees = winner !== 'tie' && a === b;
-    return `${v.winter || v.weather?.card === 'winter' ? `<div class="arrival">${svg(winterArt)}<p><b>Llegó el Invierno.</b> La partida termina acá y lo que quedó en las manos no se juega.</p></div>` : ''}
+    return `${v.winter ? `<div class="arrival">${svg(winterArt)}<p><b>Llegó el Invierno.</b> La partida termina acá y lo que quedó en las manos no se juega.</p></div>` : ''}
       <h2>${winner === 'tie' ? 'Empate' : `Ganaron las ${TEAM_NAME[winner]}`}, ${a} a ${b}</h2>
       <p>${byTrees ? 'Empataron en puntos y ganó el monte con más árboles. ' : ''}Nativas: ${team('native')}. Exóticas: ${team('exotic')}.</p>
       <div class="buttons"><button class="primary" data-action="again">Jugar otra vez</button><button class="soft" data-action="home">Cambiar jugadores</button></div>`;

@@ -44,17 +44,14 @@ function deal(teams: Team[], rng: number): { shares: { hand: Card[]; deck: Card[
   return { shares, rng };
 }
 
-/** Frost comes early and the ending later, so the game is never too short. With the surprise ending, Winter is not here. */
-function createWeatherDeck(rng: number, withWinter: boolean): { deck: Weather[]; rng: number } {
+/** One card for each change of weather in a game. Frost comes early, while there are cards left to swap. */
+function createWeatherDeck(rng: number): { deck: Weather[]; rng: number } {
   const order: Weather[] = [...CONFIG.weather.common];
   rng = shuffle(order, rng);
-  for (const card of withWinter ? (['frost', 'winter'] as const) : (['frost'] as const)) {
-    const [from, to] = CONFIG.weather[card];
-    const r = nextRandom(rng);
-    rng = r.state;
-    order.splice(from - 1 + Math.floor(r.value * (to - from + 1)), 0, card);
-  }
-  return { deck: order.reverse(), rng };
+  const [from, to] = CONFIG.weather.frost;
+  const r = nextRandom(rng);
+  order.splice(from - 1 + Math.floor(r.value * (to - from + 1)), 0, 'frost');
+  return { deck: order.reverse(), rng: r.state };
 }
 
 export function createGame(names: string[], seed: number, options: GameOptions = {}): Game {
@@ -84,7 +81,7 @@ export function createGame(names: string[], seed: number, options: GameOptions =
     p.winterIn = cardsLeft(p) - 1 - Math.floor(r.value * CONFIG.winterMoves);
   }
   if (options.weather) {
-    const { deck: cards, rng: after } = createWeatherDeck(p.rng, !options.winter);
+    const { deck: cards, rng: after } = createWeatherDeck(p.rng);
     p.rng = after;
     p.weather = { deck: cards, card: null, turnsLeft: CONFIG.weather.turns };
   }
@@ -118,10 +115,7 @@ function passTurn(p: Game): void {
     return;
   }
   p.turn = (p.turn + 1) % p.players.length;
-  if (p.weather && --p.weather.turnsLeft === 0) {
-    changeWeather(p);
-    if (p.weather.card === 'winter') return;
-  }
+  if (p.weather && --p.weather.turnsLeft === 0) changeWeather(p);
   startTurn(p);
 }
 
@@ -130,8 +124,7 @@ function changeWeather(p: Game): void {
   c.turnsLeft = CONFIG.weather.turns;
   c.card = c.deck.pop()!;
   p.events.push({ type: 'weather', weather: c.card });
-  if (c.card === 'winter') endGame(p);
-  else if (c.card === 'frost') p.players.forEach((_, i) => freeze(p, i));
+  if (c.card === 'frost') p.players.forEach((_, i) => freeze(p, i));
 }
 
 /** Shuffles the trees in a hand back into that player's deck and draws as many cards. Nobody loses cards or turns. */

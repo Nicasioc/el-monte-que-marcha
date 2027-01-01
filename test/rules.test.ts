@@ -182,7 +182,7 @@ test('frost mixes the trees in hand with the deck and nobody loses cards', () =>
   const deck = Array.from({ length: 6 }, () => actionCard('transplant'));
   const changed = new Set<boolean>();
   for (let rng = 0; rng < 30; rng++) {
-    const p = withWeather(setUp([tree('native', 1, 0, 0)], [r], deck, [looseTree, pest]), 'sun', ['winter', 'frost'], 1);
+    const p = withWeather(setUp([tree('native', 1, 0, 0)], [r], deck, [looseTree, pest]), 'sun', ['mud', 'frost'], 1);
     const q = play({ ...p, rng }, 0, { type: 'water', card: r.id, tree: p.board[0]!.card.id });
     assert.equal(q.weather!.card, 'frost');
     assert.equal(q.turn, 1);
@@ -198,21 +198,19 @@ test('frost mixes the trees in hand with the deck and nobody loses cards', () =>
 test('frost with an empty deck leaves the hands as they were', () => {
   const r = actionCard('water');
   const trees = [tree('exotic', 1, 0, 0).card, tree('exotic', 2, 0, 0).card];
-  const p = withWeather(setUp([tree('native', 1, 0, 0)], [r], [], trees), 'sun', ['winter', 'frost'], 1);
+  const p = withWeather(setUp([tree('native', 1, 0, 0)], [r], [], trees), 'sun', ['mud', 'frost'], 1);
   const q = play(p, 0, { type: 'water', card: r.id, tree: p.board[0]!.card.id });
   assert.deepEqual(q.players[1]!.hand.map((c) => c.id).sort(), trees.map((c) => c.id).sort());
 });
 
-test('with the weather deck turns always alternate and the game never ends too early', () => {
-  const [frostSpots, winterSpots] = [new Set<number>(), new Set<number>()];
+test('with the weather deck turns always alternate and the game lasts as long as without it', () => {
+  const frostSpots = new Set<number>();
   for (const count of [2, 4]) {
-    let endedByWinter = 0;
     for (let s = 0; s < 300; s++) {
       let p = createGame(Array.from({ length: count }, (_, i) => `J${i}`), s, { weather: true });
       const order = [...p.weather!.deck].reverse();
       frostSpots.add(order.indexOf('frost') + 1);
-      winterSpots.add(order.indexOf('winter') + 1);
-      assert.equal(new Set(p.weather!.deck).size, 8);
+      assert.deepEqual([...order].sort(), [...CONFIG.weather.common, 'frost'].sort());
       assert.ok(!('deck' in viewFor(p, 0).weather!), 'the weather order is secret');
       const opener = p.turn;
       const turns: number[] = [];
@@ -226,23 +224,18 @@ test('with the weather deck turns always alternate and the game never ends too e
       }
       assert.deepEqual(turns, turns.map((_, i) => (opener + i) % count), 'nobody is skipped or repeated');
       const weathers = p.events.flatMap((e) => (e.type === 'weather' ? [e.weather] : []));
-      if (weathers.at(-1) === 'winter') {
-        endedByWinter++;
-        assert.ok(weathers.length >= 6);
-      }
-      assert.ok(turns.length >= 18, `${turns.length} moves`);
+      assert.deepEqual(weathers, order, 'every weather comes up');
+      assert.equal(turns.length, 24);
       assert.ok(p.result);
     }
-    assert.ok(endedByWinter > 50);
   }
-  assert.deepEqual([[...frostSpots].sort(), [...winterSpots].sort()], [[1, 2, 3], [6, 7, 8]]);
+  assert.deepEqual([...frostSpots].sort(), [1, 2, 3]);
 });
 
-test('with both variants Winter only comes as the surprise ending', () => {
+test('with both variants the weather changes until Winter comes', () => {
   const lengths = new Set<number>();
   for (let s = 0; s < 400; s++) {
     let p = createGame(s % 2 ? ['a', 'b'] : ['a', 'b', 'c', 'd'], s, { winter: true, weather: true });
-    assert.deepEqual([...p.weather!.deck].sort(), [...CONFIG.weather.common, 'frost'].sort());
     let moves = 0;
     for (; p.phase !== 'end'; moves++) p = play(p, p.turn, legalMoves(p)[0]!);
     lengths.add(moves);

@@ -38,6 +38,8 @@ export function startLocal(
 /** The saved game, or nothing if there is none or this version cannot read it. */
 export function resumeLocal(store = savedGame): Session | null {
   const game = store.load();
+  // Earlier versions had a Winter card in the weather deck.
+  if (Array.isArray(game?.weather?.deck)) game.weather.deck = game.weather.deck.filter((w: string) => w !== 'winter');
   return game && isReadable(game) ? localSession(game, store) : null;
 }
 
@@ -52,7 +54,7 @@ function isReadable(game: Game): boolean {
       const same = known.get(c.id);
       return same?.type === c.type && (c.type !== 'tree' || (same.type === 'tree' && same.team === c.team && same.value === c.value));
     };
-    const weathers: Weather[] = [...CONFIG.weather.common, 'frost', 'winter'];
+    const weathers: Weather[] = [...CONFIG.weather.common, 'frost'];
     const { deck, card } = game.weather ?? { deck: [], card: null };
     const { forests } = computeResult(game.board);
     legalMoves(game);

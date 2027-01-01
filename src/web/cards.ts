@@ -60,7 +60,7 @@ export function treeArt(a: Tree): string {
 
 export const cardBack = use('back');
 export const winterArt = use('winter');
-export const weatherArt = (c: Weather): string => use(c === 'winter' ? c : `weather-${c}`);
+export const weatherArt = (c: Weather): string => use(`weather-${c}`);
 export const teamCardArt = (e: Team): string => use(e === 'native' ? 'team-native' : 'team-exotic');
 
 export const svg = (art: string): string => `<svg viewBox="0 0 100 100" aria-hidden="true">${art}</svg>`;
