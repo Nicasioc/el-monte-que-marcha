@@ -35,14 +35,10 @@ const WEATHER: Record<Weather, [name: string, effect: string]> = {
 };
 
 // ---------- What this phone remembers ----------
-type Settings = { count: 2 | 4; names: string[]; hideHands: boolean; weather?: boolean };
+type Settings = { count: 2 | 4; names: string[]; hideHands: boolean };
 const settingsSlot = slot<Settings>('settings');
 const settings = ((): Settings => {
   const s = settingsSlot.load();
-  // Earlier versions saved the name of the variant.
-  const old = (s ?? {}) as Settings & { mode?: string };
-  if (old.mode === 'weather') old.weather = true;
-  delete old.mode;
   return s?.names?.length === 4 ? s : { count: 4, names: ['', '', '', ''], hideHands: true };
 })();
 
@@ -164,7 +160,7 @@ function squareOf(selector: string): Rect | null {
 
 function start() {
   const names = settings.names.slice(0, settings.count).map((n, i) => n.trim() || `Jugador ${i + 1}`);
-  enter(startLocal(names, { weather: !!settings.weather }));
+  enter(startLocal(names));
   board.recenter(false);
 }
 
@@ -458,7 +454,6 @@ function drawHome() {
       <fieldset class="names"><legend>Nombres, en orden de mesa</legend>${settings.names.map((n, i) =>
         `<input id="name-${i}" maxlength="12" autocomplete="off" aria-label="Jugador ${i + 1}" placeholder="Jugador ${i + 1}" value="${html(n)}"${i >= settings.count ? ' hidden' : ''}>`).join('')}</fieldset>
       <label class="option"><input type="checkbox" id="hide-hands"${settings.hideHands ? ' checked' : ''}><span>Tapar las cartas entre turnos, para pasarse el teléfono</span></label>
-      <label class="option"><input type="checkbox" id="weather"${settings.weather ? ' checked' : ''}><span>Mazo de clima, a prueba: cada ${CONFIG.weather.turns} turnos cambia el clima, que altera las cartas</span></label>
       <div class="buttons"><button class="primary">Empezar</button><button class="soft help" type="button">Cómo se juega</button></div>
     </form></main>`;
 }
@@ -470,8 +465,6 @@ app.addEventListener('input', (e) => {
     app.querySelectorAll<HTMLInputElement>('.names input').forEach((n, i) => { n.hidden = i >= settings.count; });
   } else if (t.id === 'hide-hands') {
     settings.hideHands = t.checked;
-  } else if (t.id === 'weather') {
-    settings.weather = t.checked;
   } else if (t.id.startsWith('name-')) {
     settings.names[Number(t.id.slice('name-'.length))] = t.value;
   }

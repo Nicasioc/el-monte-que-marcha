@@ -26,9 +26,8 @@ test('the gallery shows every drawing at every size', () => {
 
 test('the gallery shows every card in the game, and each one has a drawing', () => {
   const game = createGame(['A', 'B'], 1);
-  const weather = createGame(['A', 'B'], 1, { weather: true }).weather!;
   const cards = game.players.flatMap((p) => [...p.hand, ...p.deck]);
-  const needed = new Set([...cards.map((c) => cardArt(c)), ...weather.deck.map(weatherArt)].flatMap(drawings));
+  const needed = new Set([...cards.map((c) => cardArt(c)), ...game.weather!.deck.map(weatherArt)].flatMap(drawings));
   for (const name of needed) {
     assert.ok(files.includes(name), `${name} has no drawing`);
     assert.ok(shown.every((s) => s.has(name)), `${name} is not in the gallery`);

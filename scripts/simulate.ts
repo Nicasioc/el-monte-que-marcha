@@ -1,4 +1,4 @@
-// Simulates games to check the balance: node scripts/simulate.ts [games] [weather]
+// Simulates games to check the balance: node scripts/simulate.ts [games]
 import { boardAfter, computeResult, createGame, legalMoves, play, viewFor } from '../src/rules/index.ts';
 import type { Move, Game } from '../src/rules/index.ts';
 
@@ -24,12 +24,11 @@ const greedy: Strategy = (p) => {
 };
 
 const total = Number(process.argv[2] ?? 300);
-const options = { weather: process.argv.includes('weather') };
 for (const [name, strategy] of [['random', randomly], ['greedy', greedy]] as const) {
   for (const count of [2, 4]) {
     const c = { native: 0, exotic: 0, tie: 0, first: 0, discards: 0, cards: 0, maxSide: 0, side: 0 };
     for (let s = 0; s < total; s++) {
-      let p = createGame(Array.from({ length: count }, (_, i) => `J${i}`), s, options);
+      let p = createGame(Array.from({ length: count }, (_, i) => `J${i}`), s);
       const opener = p.players[p.turn]!.team;
       while (p.phase !== 'end') p = play(p, p.turn, strategy(p));
       const g = p.result!.winner;

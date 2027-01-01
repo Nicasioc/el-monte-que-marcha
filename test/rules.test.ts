@@ -207,11 +207,11 @@ test('hail, dew and regrowth act once on the board when they come up', () => {
   }
 });
 
-test('with the weather deck turns always alternate and the game lasts as long as without it', () => {
+test('turns always alternate and the weather changes every 3, 7 times in a game', () => {
   const first = new Set<Weather>();
   for (const count of [2, 4]) {
     for (let s = 0; s < 300; s++) {
-      let p = createGame(Array.from({ length: count }, (_, i) => `J${i}`), s, { weather: true });
+      let p = createGame(Array.from({ length: count }, (_, i) => `J${i}`), s);
       const order = [...p.weather!.deck].reverse();
       first.add(order[0]!);
       assert.deepEqual([...order].sort(), [...CONFIG.weather.cards].sort());
@@ -285,7 +285,7 @@ test('500 random games with 2 and 4 players end with every card played', () => {
         assert.ok(options.length > 0);
         p = play(p, p.turn, options[(s * 31 + step * 17) % options.length]!);
       }
-      const moves = p.events.filter((e) => e.type !== 'end');
+      const moves = p.events.filter((e) => 'player' in e);
       assert.equal(moves.length, 24);
       assert.equal(p.board.length, 12);
       assert.equal(new Set(p.board.map((a) => `${a.x},${a.y}`)).size, 12);

@@ -60,16 +60,13 @@ export type Game = {
    * on with one card per turn.
    */
   playsLeft?: number;
-  /** Optional: the weather deck. */
+  /** Empty only in games saved by earlier versions, which could be played without weather. */
   weather: WeatherState | null;
   board: Tree[];
   events: GameEvent[];
   result: Result | null;
   rng: number;
 };
-
-/** The variants. */
-export type GameOptions = { weather?: boolean };
 
 export type Move =
   | { type: 'tree'; card: string; x: number; y: number }

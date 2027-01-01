@@ -3,7 +3,7 @@ import { CONFIG } from './config.ts';
 import { computeResult, areNeighbours } from './scoring.ts';
 import { TEAMS } from './types.ts';
 import type {
-  Tree, Card, Weather, Team, Move, Game, GameEvent, GameOptions, PlayerView,
+  Tree, Card, Weather, Team, Move, Game, GameEvent, PlayerView,
 } from './types.ts';
 
 export class InvalidMove extends Error {}
@@ -45,7 +45,7 @@ function deal(teams: Team[], opener: number, rng: number): { shares: { hand: Car
   return { shares, rng };
 }
 
-export function createGame(names: string[], seed: number, options: GameOptions = {}): Game {
+export function createGame(names: string[], seed: number): Game {
   if (names.length !== 2 && names.length !== 4) {
     throw new InvalidMove('The game is for 2 or 4 players.');
   }
@@ -56,22 +56,18 @@ export function createGame(names: string[], seed: number, options: GameOptions =
   const teams = names.map((_, i) => TEAMS[(i + Math.floor(first.value * 2)) % 2]!);
   const { shares, rng } = deal(teams, opener, second.state);
 
+  const weathers: Weather[] = [...CONFIG.weather.cards];
   const p: Game = {
     phase: 'play',
     players: names.map((name, i) => ({ name, team: teams[i]!, ...shares[i]! })),
     turn: opener,
     ...(names.length === 2 && { playsLeft: 1 }),
-    weather: null,
+    weather: { deck: weathers, card: null, turnsLeft: CONFIG.weather.turns },
     board: [],
     events: [],
     result: null,
-    rng,
+    rng: shuffle(weathers, rng),
   };
-  if (options.weather) {
-    const deck: Weather[] = [...CONFIG.weather.cards];
-    p.rng = shuffle(deck, p.rng);
-    p.weather = { deck, card: null, turnsLeft: CONFIG.weather.turns };
-  }
   startTurn(p);
   return p;
 }
