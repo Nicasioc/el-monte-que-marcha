@@ -22,6 +22,11 @@ npm run screenshots # the card gallery on a phone and on a computer, in screensh
 - After touching a drawing, run `npm run screenshots`, look at them and fix what is hard to read before showing them.
   They need Chromium: `npx playwright-core install chromium`, or an existing one in `CHROMIUM_PATH`.
 
+## Balance
+
+`npm run simulate` takes the best immediate move and never looks ahead, so it does not show how much it is worth to play
+last. Before changing a rule for its balance, check it with a player that looks ahead.
+
 ## Layout
 
 - `src/rules`: the rules, with no screen code. `play` takes a game and returns a new one without changing the original.
@@ -40,8 +45,10 @@ npm run screenshots # the card gallery on a phone and on a computer, in screensh
 
 ## Rules that are easy to get wrong
 
-- Players only get trees of their team. Each one has a deck of their own, all with the same number of trees and actions, so
-  everyone gets the same number of turns and nobody plays twice in a row. Nothing may change how many cards someone has.
+- Players only get trees of their team, and everyone plays the same number of trees and actions. Turns always alternate.
+- With 4 players each one has a deck of their own. With 2, `Game.duel` holds what changes: all your trees in hand, a shared
+  face-up row of actions and two cards per turn, except the first and the last one. Nobody has secrets there, so the
+  phone never covers the hand. A 2-player game without `duel` was saved by an earlier version and goes on with its rules.
 - Teams are in plain sight and alternate around the table.
 - Starting hands always include trees, so the opener can plant.
 - Tokens travel with a transplanted tree and have no effect on a burnt one.
@@ -49,6 +56,6 @@ npm run screenshots # the card gallery on a phone and on a computer, in screensh
 - Equal points and equal trees is a tie.
 - A saved game outlives the version that wrote it. If the shape of `Game` changes, keep old saves readable;
   `resumeLocal` drops the ones that are not.
-- **Weather deck:** a variant, off by default, set in the options of `createGame`. It has 9 cards, one every 3 turns, so 7
-  come up. Hail, dew and regrowth change the board when they arrive, after the move: their event keeps the trees as they
-  were, and `steps.ts` uses them to show the move on its own first.
+- **Weather deck:** a variant, off by default, set in the options of `createGame`. It has 9 cards, one every 3 turns, or
+  every 2 with 2 players. Hail, dew and regrowth change the board when they arrive, after the move: their event keeps
+  the trees as they were, and `steps.ts` uses them to show the move on its own first.

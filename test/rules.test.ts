@@ -4,7 +4,7 @@ import {
   boardAfter, computeResult, createDeck, createGame, strength, legalMoves, play,
   InvalidMove, freeSpots, forests, viewFor,
 } from '../src/rules/index.ts';
-import type { Tree, Card, Weather, Team, Game } from '../src/rules/index.ts';
+import type { ActionCard, Tree, Card, Weather, Team, Game } from '../src/rules/index.ts';
 import { CONFIG } from '../src/rules/config.ts';
 
 let n = 0;
@@ -36,24 +36,78 @@ test('there are 24 cards: 6 trees for each team and 12 actions', () => {
 
 test('deal: everyone gets only trees of their team, in equal shares, and teams alternate', () => {
   const openers = new Set<string>();
-  for (const count of [2, 4]) {
-    for (let seed = 0; seed < 500; seed++) {
-      const p = createGame(Array.from({ length: count }, (_, i) => `J${i}`), seed);
-      p.players.forEach((j, i) => {
-        assert.notEqual(j.team, p.players[(i + 1) % count]!.team);
-        assert.equal(j.hand.length, i === p.turn ? 4 : 3);
-        assert.ok(j.hand.filter((c) => c.type === 'tree').length >= 2);
-        const all = [...j.hand, ...j.deck];
-        assert.equal(all.length, 24 / count);
-        assert.equal(all.filter((c) => c.type === 'tree' && c.team === j.team).length, 12 / count);
-        assert.equal(all.filter((c) => c.type !== 'tree').length, 12 / count);
-      });
-      assert.equal(new Set(p.players.flatMap((j) => [...j.hand, ...j.deck]).map((c) => c.id)).size, 24);
-      assert.ok(legalMoves(p).every((j) => j.type === 'tree'));
-      openers.add(`${count}${p.turn}${p.players[p.turn]!.team}`);
+  const count = 4;
+  for (let seed = 0; seed < 500; seed++) {
+    const p = createGame(Array.from({ length: count }, (_, i) => `J${i}`), seed);
+    p.players.forEach((j, i) => {
+      assert.notEqual(j.team, p.players[(i + 1) % count]!.team);
+      assert.equal(j.hand.length, i === p.turn ? 4 : 3);
+      assert.ok(j.hand.filter((c) => c.type === 'tree').length >= 2);
+      const all = [...j.hand, ...j.deck];
+      assert.equal(all.length, 24 / count);
+      assert.equal(all.filter((c) => c.type === 'tree' && c.team === j.team).length, 12 / count);
+      assert.equal(all.filter((c) => c.type !== 'tree').length, 12 / count);
+    });
+    assert.equal(new Set(p.players.flatMap((j) => [...j.hand, ...j.deck]).map((c) => c.id)).size, 24);
+    assert.ok(legalMoves(p).every((j) => j.type === 'tree'));
+    openers.add(`${count}${p.turn}${p.players[p.turn]!.team}`);
+  }
+  assert.equal(openers.size, 4 * 2, 'any seat and team can open');
+});
+
+test('deal for 2: each one holds their 6 trees, and 3 of the 12 shared actions are face up', () => {
+  const openers = new Set<string>();
+  const rows = new Set<string>();
+  for (let seed = 0; seed < 300; seed++) {
+    const p = createGame(['Ana', 'Beto'], seed);
+    for (const j of p.players) {
+      assert.deepEqual(j.hand.map((c) => c.type === 'tree' && c.team === j.team && c.value), [1, 2, 3, 3, 4, 5]);
+      assert.deepEqual(j.deck, []);
+    }
+    assert.notEqual(p.players[0]!.team, p.players[1]!.team);
+    const { row, deck, actionsLeft, playsLeft } = p.duel!;
+    assert.deepEqual([row.length, deck.length, actionsLeft, playsLeft], [3, 9, [6, 6], 1]);
+    assert.equal(new Set([...row, ...deck].map((c) => c.id)).size, 12);
+    assert.ok(legalMoves(p).every((j) => j.type === 'tree'));
+    openers.add(`${p.turn}${p.players[p.turn]!.team}`);
+    rows.add(row.map((c) => c.type).join());
+  }
+  assert.equal(openers.size, 4, 'any seat and team can open');
+  assert.ok(rows.size > 20, 'the actions are shuffled');
+});
+
+test('with 2 players turns alternate with 1, 2, 2... and 1 cards, and each one plays 6 trees and 6 actions', () => {
+  for (const weather of [false, true]) {
+    for (let s = 0; s < 200; s++) {
+      let p = createGame(['Ana', 'Beto'], s, { weather });
+      const opener = p.turn;
+      const turns: number[] = [];
+      for (let step = 0; p.phase !== 'end'; step++) {
+        assert.ok(step < 40, 'the game does not end');
+        turns.push(p.turn);
+        const o = legalMoves(p);
+        p = play(p, p.turn, o[(s * 31 + step * 17) % o.length]!);
+      }
+      assert.deepEqual(turns, Array.from({ length: 24 }, (_, i) => (opener + Math.ceil(i / 2)) % 2));
+      assert.deepEqual([p.duel!.actionsLeft, p.duel!.row, p.duel!.deck], [[0, 0], [], []]);
+      assert.deepEqual(p.players.map((j) => j.hand.length), [0, 0]);
+      assert.equal(p.events.filter((e) => e.type === 'weather').length, weather ? 6 : 0);
     }
   }
-  assert.equal(openers.size, 2 * 2 + 4 * 2, 'any seat and team can open');
+});
+
+test('with 2 players a used action is replaced in its place, and only by whoever has actions left', () => {
+  const [water, pest, fire, next] = [actionCard('water'), actionCard('pest'), actionCard('fire'), actionCard('transplant')] as ActionCard[];
+  const [a, mine] = [tree('native', 3, 0, 0), tree('native', 1, 0, 0).card];
+  const p: Game = { ...setUp([a], [mine]), duel: { row: [water!, pest!, fire!], deck: [next!], actionsLeft: [1, 3], playsLeft: 2 } };
+  const q = play(p, 0, { type: 'pest', card: pest!.id, tree: a.card.id });
+  assert.deepEqual(q.duel, { row: [water, next, fire], deck: [], actionsLeft: [0, 3], playsLeft: 1 });
+  assert.equal(q.turn, 0, 'there is a second card to play');
+  assert.ok(legalMoves(q).every((m) => m.card === mine.id), 'no actions left');
+  assert.throws(() => play(q, 0, { type: 'water', card: water!.id, tree: a.card.id }), /do not have/);
+  const r = play(q, 0, { type: 'tree', card: mine.id, x: 1, y: 0 });
+  assert.deepEqual([r.turn, r.duel!.playsLeft], [1, 2]);
+  assert.equal(p.duel!.row.length + p.duel!.deck.length, 4, 'the original game does not change');
 });
 
 test('the game is only for 2 or 4 players', () => {
@@ -192,29 +246,28 @@ test('hail, dew and regrowth act once on the board when they come up', () => {
 
 test('with the weather deck turns always alternate and the game lasts as long as without it', () => {
   const first = new Set<Weather>();
-  for (const count of [2, 4]) {
-    for (let s = 0; s < 300; s++) {
-      let p = createGame(Array.from({ length: count }, (_, i) => `J${i}`), s, { weather: true });
-      const order = [...p.weather!.deck].reverse();
-      first.add(order[0]!);
-      assert.deepEqual([...order].sort(), [...CONFIG.weather.cards].sort());
-      assert.ok(!('deck' in viewFor(p, 0).weather!), 'the weather order is secret');
-      const opener = p.turn;
-      const turns: number[] = [];
-      for (let step = 0; p.phase !== 'end'; step++) {
-        assert.ok(step < 40, 'the game does not end');
-        turns.push(p.turn);
-        const turnsLeftNow = viewFor(p, p.turn).weather!.turnsLeft;
-        assert.ok(turnsLeftNow >= 1 && turnsLeftNow <= 3);
-        const o = legalMoves(p);
-        p = play(p, p.turn, o[(s * 31 + step * 17) % o.length]!);
-      }
-      assert.deepEqual(turns, turns.map((_, i) => (opener + i) % count), 'nobody is skipped or repeated');
-      const weathers = p.events.flatMap((e) => (e.type === 'weather' ? [e.weather] : []));
-      assert.deepEqual(weathers, order.slice(0, 7));
-      assert.equal(turns.length, 24);
-      assert.ok(p.result);
+  const count = 4;
+  for (let s = 0; s < 300; s++) {
+    let p = createGame(Array.from({ length: count }, (_, i) => `J${i}`), s, { weather: true });
+    const order = [...p.weather!.deck].reverse();
+    first.add(order[0]!);
+    assert.deepEqual([...order].sort(), [...CONFIG.weather.cards].sort());
+    assert.ok(!('deck' in viewFor(p, 0).weather!), 'the weather order is secret');
+    const opener = p.turn;
+    const turns: number[] = [];
+    for (let step = 0; p.phase !== 'end'; step++) {
+      assert.ok(step < 40, 'the game does not end');
+      turns.push(p.turn);
+      const turnsLeftNow = viewFor(p, p.turn).weather!.turnsLeft;
+      assert.ok(turnsLeftNow >= 1 && turnsLeftNow <= 3);
+      const o = legalMoves(p);
+      p = play(p, p.turn, o[(s * 31 + step * 17) % o.length]!);
     }
+    assert.deepEqual(turns, turns.map((_, i) => (opener + i) % count), 'nobody is skipped or repeated');
+    const weathers = p.events.flatMap((e) => (e.type === 'weather' ? [e.weather] : []));
+    assert.deepEqual(weathers, order.slice(0, 7));
+    assert.equal(turns.length, 24);
+    assert.ok(p.result);
   }
   assert.equal(first.size, 9, 'any weather can come first');
 });

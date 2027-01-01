@@ -25,7 +25,7 @@ test('the gallery shows every drawing at every size', () => {
 });
 
 test('the gallery shows every card in the game, and each one has a drawing', () => {
-  const game = createGame(['A', 'B'], 1);
+  const game = createGame(['A', 'B', 'C', 'D'], 1);
   const weather = createGame(['A', 'B'], 1, { weather: true }).weather!;
   const cards = game.players.flatMap((p) => [...p.hand, ...p.deck]);
   const needed = new Set([...cards.map((c) => cardArt(c)), ...weather.deck.map(weatherArt)].flatMap(drawings));

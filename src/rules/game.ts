@@ -3,7 +3,7 @@ import { CONFIG } from './config.ts';
 import { computeResult, areNeighbours } from './scoring.ts';
 import { TEAMS } from './types.ts';
 import type {
-  Tree, Card, Weather, Team, Move, Game, GameEvent, GameOptions, PlayerView,
+  ActionCard, Tree, Card, Duel, Weather, Team, Move, Game, GameEvent, GameOptions, PlayerView,
 } from './types.ts';
 
 export class InvalidMove extends Error {}
@@ -21,6 +21,19 @@ export function createDeck(): Card[] {
     for (let n = 1; n <= CONFIG.actions[type]; n++) deck.push({ id: `${type}-${n}`, type });
   }
   return deck;
+}
+
+/** With 2 players: all their trees in hand, and the actions in a deck for both with the first ones face up. */
+function dealDuel(teams: Team[], rng: number): { shares: { hand: Card[]; deck: Card[] }[]; duel: Duel; rng: number } {
+  const cards = createDeck();
+  const deck = cards.filter((c) => c.type !== 'tree');
+  rng = shuffle(deck, rng);
+  const actionsLeft = teams.map(() => deck.length / teams.length);
+  return {
+    shares: teams.map((team) => ({ hand: cards.filter((c) => c.type === 'tree' && c.team === team), deck: [] })),
+    duel: { row: deck.splice(-CONFIG.duel.row), deck, actionsLeft, playsLeft: 1 },
+    rng,
+  };
 }
 
 /** Gives every player the same number of trees of their team and of actions: a starting hand, and a deck to draw from. */
@@ -52,12 +65,15 @@ export function createGame(names: string[], seed: number, options: GameOptions =
   const opener = nextRandom(first.state);
   // The teams alternate around the table, so with 4 players teammates sit facing each other.
   const teams = names.map((_, i) => TEAMS[(i + Math.floor(first.value * 2)) % 2]!);
-  const { shares, rng } = deal(teams, opener.state);
+  const { shares, rng, duel } = names.length === 2
+    ? dealDuel(teams, opener.state)
+    : { ...deal(teams, opener.state), duel: undefined };
 
   const p: Game = {
     phase: 'play',
     players: names.map((name, i) => ({ name, team: teams[i]!, ...shares[i]! })),
     turn: Math.floor(opener.value * names.length),
+    ...(duel && { duel }),
     weather: null,
     board: [],
     events: [],
@@ -67,14 +83,36 @@ export function createGame(names: string[], seed: number, options: GameOptions =
   if (options.weather) {
     const deck: Weather[] = [...CONFIG.weather.cards];
     p.rng = shuffle(deck, p.rng);
-    p.weather = { deck, card: null, turnsLeft: CONFIG.weather.turns };
+    p.weather = { deck, card: null, turnsLeft: weatherTurns(p) };
   }
   startTurn(p);
   return p;
 }
 
 /** Cards nobody has played yet. Each move uses one, so these are also the moves left. */
-const cardsLeft = (p: Game) => p.players.reduce((n, j) => n + j.hand.length + j.deck.length, 0);
+const cardsLeft = (p: Game) => p.players.reduce((n, j) => n + j.hand.length + j.deck.length, 0)
+  + (p.duel ? p.duel.row.length + p.duel.deck.length : 0);
+
+const weatherTurns = (p: Game): number => p.duel ? CONFIG.duel.weatherTurns : CONFIG.weather.turns;
+
+/** What the player in turn can choose from: their hand and, with 2 players, the shared actions if they have any left to use. */
+export function cardsToPlay(p: Game | PlayerView): Card[] {
+  const hand = 'me' in p ? p.myHand : p.players[p.turn]!.hand;
+  return p.duel && p.duel.actionsLeft[p.turn]! > 0 ? [...p.duel.row, ...hand] : hand;
+}
+
+/** Takes a card that has just been played out of the hand or the row, where the next action takes its place. */
+function useCard(p: Game, card: Card): void {
+  const { hand } = p.players[p.turn]!;
+  const held = hand.indexOf(card);
+  if (held >= 0) {
+    hand.splice(held, 1);
+    return;
+  }
+  const duel = p.duel!;
+  duel.row.splice(duel.row.indexOf(card as ActionCard), 1, ...duel.deck.splice(-1));
+  duel.actionsLeft[p.turn]!--;
+}
 
 /** Everyone has the same number of cards, so nobody is ever left without a turn. */
 function startTurn(p: Game): void {
@@ -93,14 +131,16 @@ function passTurn(p: Game): void {
     endGame(p);
     return;
   }
+  if (p.duel && --p.duel.playsLeft > 0) return;
   p.turn = (p.turn + 1) % p.players.length;
+  if (p.duel) p.duel.playsLeft = Math.min(CONFIG.duel.plays, cardsLeft(p));
   if (p.weather && --p.weather.turnsLeft === 0) changeWeather(p);
   startTurn(p);
 }
 
 function changeWeather(p: Game): void {
   const c = p.weather!;
-  c.turnsLeft = CONFIG.weather.turns;
+  c.turnsLeft = weatherTurns(p);
   c.card = c.deck.pop()!;
   const touched = p.board.filter((a) => isTouched(a, c.card!));
   p.events.push({ type: 'weather', weather: c.card, changed: structuredClone(touched) });
@@ -151,10 +191,10 @@ export function freeSpots(board: Tree[]): { x: number; y: number }[] {
 }
 
 /** The card a move uses, once it is known that this player can use it now. */
-function cardToPlay(p: Game | PlayerView, player: number, hand: Card[], move: Move): Card {
+function cardToPlay(p: Game | PlayerView, player: number, move: Move): Card {
   if (p.phase === 'end') throw new InvalidMove('The game is over.');
   if (player !== p.turn) throw new InvalidMove('It is not your turn.');
-  const card = hand.find((c) => c.id === move.card);
+  const card = cardsToPlay(p).find((c) => c.id === move.card);
   if (!card) throw new InvalidMove('You do not have that card.');
   if (move.type !== 'discard' && card.type !== move.type) {
     throw new InvalidMove('That card cannot do that.');
@@ -214,10 +254,9 @@ function applyToBoard(p: Table, player: number, card: Card, move: Move): GameEve
 /** Applies a move and returns the new game; the original does not change. */
 export function play(game: Game, player: number, move: Move): Game {
   const p = structuredClone(game);
-  const hand = p.players[player]?.hand ?? [];
-  const card = cardToPlay(p, player, hand, move);
+  const card = cardToPlay(p, player, move);
   p.events.push(applyToBoard(p, player, card, move));
-  hand.splice(hand.indexOf(card), 1);
+  useCard(p, card);
   passTurn(p);
   return p;
 }
@@ -225,7 +264,7 @@ export function play(game: Game, player: number, move: Move): Game {
 /** The board as it would look after a move, worked out only from what that player sees. */
 export function boardAfter(v: PlayerView, move: Move): Tree[] {
   const p: Table = structuredClone({ board: v.board, weather: v.weather });
-  applyToBoard(p, v.me, cardToPlay(v, v.me, v.myHand, move), move);
+  applyToBoard(p, v.me, cardToPlay(v, v.me, move), move);
   return p.board;
 }
 
@@ -239,9 +278,9 @@ export function lastMoveEvents(events: GameEvent[]): GameEvent[] {
 export function legalMoves(p: Game | PlayerView): Move[] {
   if (p.phase === 'end') return [];
   if ('me' in p && p.me !== p.turn) return [];
-  const hand = 'me' in p ? p.myHand : p.players[p.turn]!.hand;
+  const cards = cardsToPlay(p);
   const moves: Move[] = [];
-  for (const { id: card, type } of hand) {
+  for (const { id: card, type } of cards) {
     if (type === 'tree') {
       for (const l of freeSpots(p.board)) moves.push({ type, card, ...l });
     } else if (type === 'transplant') {
@@ -263,7 +302,7 @@ export function legalMoves(p: Game | PlayerView): Move[] {
       }
     }
   }
-  return moves.length > 0 ? moves : hand.map((c) => ({ type: 'discard', card: c.id }));
+  return moves.length > 0 ? moves : cards.map((c) => ({ type: 'discard', card: c.id }));
 }
 
 export function viewFor(p: Game, me: number): PlayerView {
@@ -276,7 +315,12 @@ export function viewFor(p: Game, me: number): PlayerView {
     myTeam: own.team,
     myHand: own.hand,
     players: p.players.map((j) => ({ name: j.name, cards: j.hand.length, team: j.team })),
-    cardsInDeck: p.players.reduce((n, j) => n + j.deck.length, 0),
+    cardsInDeck: p.players.reduce((n, j) => n + j.deck.length, p.duel?.deck.length ?? 0),
+    duel: p.duel ? {
+      row: p.duel.row,
+      actionsLeft: p.duel.actionsLeft,
+      playsLeft: p.duel.playsLeft,
+    } : null,
     weather: p.weather ? {
       card: p.weather.card,
       cardsInDeck: p.weather.deck.length,
