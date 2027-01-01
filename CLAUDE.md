@@ -46,11 +46,13 @@ last. Before changing a rule for its balance, check it with a player that looks 
 ## Rules that are easy to get wrong
 
 - Players only get trees of their team. Each one has a deck of their own, all with the same number of trees and actions, so
-  everyone plays the same number of cards and turns always alternate. Nothing may change how many cards someone has.
+  everyone plays the same number of cards and nobody plays two turns in a row. Nothing may change how many cards someone has.
 - With 2 players turns have two cards, except the first and the last one, and whoever plays second starts with a larger
   hand and a smaller deck. `Game.playsLeft` is only there in those games: one without it was saved by an earlier version
   and goes on with one card per turn.
-- Teams are in plain sight and alternate around the table.
+- Teams are in plain sight. With 4 players teammates sit side by side, the first two names against the last two, and the
+  second of a pair opens: one team opens and closes each round, with a smaller starting hand, and the other plays in
+  between. Games saved by earlier versions have them facing each other and go on that way.
 - Starting hands always include trees, so the opener can plant.
 - Tokens travel with a transplanted tree and have no effect on a burnt one.
 - A player discards only when no card in hand can be played.

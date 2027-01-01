@@ -7,14 +7,17 @@ strongest forest, and burns the other team's. The game is in Spanish.
 
 ## How to play
 
-Each player belongs to a team, natives or exotics, and has a deck with trees of that team and actions. Teammates face
-each other. On your turn you draw a card and play one, or two and two when there are 2 players:
+Each player belongs to a team, natives or exotics, and has a deck with trees of that team and actions. On your turn
+you draw a card and play one, or two and two when there are 2 players:
 
 - **Tree** (worth 1 to 5): goes next to any tree on the table, not diagonally.
 - **Water:** a tree gains 2 points.
 - **Pest:** a tree loses 2 points, never going below 0.
 - **Transplant:** swaps two neighbouring trees.
 - **Fire:** burns a tree. It stays in place, but it is worth 0 and no longer connects the forest.
+
+With 4 players, teammates sit side by side: one team opens and closes every round, and the other plays the two turns in
+between. The team that opens starts with 2 cards each, and the other one with 4. Everyone plays 6 in the whole game.
 
 With 2 players, the opener plays a single card in the first turn and in the last one, and starts with 4 cards. The other
 player starts with 6. Both play 12 in the whole game.

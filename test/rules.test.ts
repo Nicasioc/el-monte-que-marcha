@@ -34,26 +34,31 @@ test('there are 24 cards: 6 trees for each team and 12 actions', () => {
   assert.deepEqual(actions, [3, 3, 4, 2]);
 });
 
-test('deal: everyone gets only trees of their team, in equal shares, and teams alternate', () => {
+test('deal: everyone gets only trees of their team, in equal shares, and teammates sit together', () => {
   const openers = new Set<string>();
   for (const count of [2, 4]) {
     for (let seed = 0; seed < 500; seed++) {
       const p = createGame(Array.from({ length: count }, (_, i) => `J${i}`), seed);
       p.players.forEach((j, i) => {
-        assert.notEqual(j.team, p.players[(i + 1) % count]!.team);
-        assert.equal(j.hand.length, count === 4 ? (i === p.turn ? 4 : 3) : i === p.turn ? 5 : 6);
-        assert.ok(j.hand.filter((c) => c.type === 'tree').length >= 2);
+        const opens = j.team === p.players[p.turn]!.team;
+        // Counting from the opener, the teams play in the order A B B A.
+        if (count === 4) assert.equal(opens, [0, 3].includes((i - p.turn + 4) % 4));
+        else assert.equal(opens, i === p.turn);
+        const drawn = i === p.turn ? 1 : 0;
+        assert.equal(j.hand.length, drawn + (count === 4 ? (opens ? 2 : 4) : opens ? 4 : 6));
+        assert.ok(j.hand.some((c) => c.type === 'tree'));
         const all = [...j.hand, ...j.deck];
         assert.equal(all.length, 24 / count);
         assert.equal(all.filter((c) => c.type === 'tree' && c.team === j.team).length, 12 / count);
         assert.equal(all.filter((c) => c.type !== 'tree').length, 12 / count);
       });
+      if (count === 4) assert.equal(p.players[0]!.team, p.players[1]!.team, 'the first two names play together');
       assert.equal(new Set(p.players.flatMap((j) => [...j.hand, ...j.deck]).map((c) => c.id)).size, 24);
       assert.ok(legalMoves(p).every((j) => j.type === 'tree'));
       openers.add(`${count}${p.turn}${p.players[p.turn]!.team}`);
     }
   }
-  assert.equal(openers.size, 2 * 2 + 4 * 2, 'any seat and team can open');
+  assert.equal(openers.size, 2 * 2 + 2 * 2, 'any team can open, from either pair of seats');
 });
 
 test('with 2 players a turn draws two cards and plays two, and the hands run out together', () => {
