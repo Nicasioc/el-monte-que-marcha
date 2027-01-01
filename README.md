@@ -19,13 +19,10 @@ each other. On your turn you draw a card and play one:
 A forest is a group of trees of the same team that touch side to side. When all the cards have been played, each team
 counts its best forest, and the one with the most points wins. If they are equal, the one with more trees wins.
 
-### Variants
+### Weather deck
 
-- **Surprise ending:** Winter comes without warning after one of the last moves, and ends the game.
-- **Weather deck:** the weather changes every 3 turns and alters the cards. With wind, for example, fire also burns a
-  neighbouring tree.
-
-Both can be played together.
+An optional variant: the weather changes every 3 turns and alters the cards. With wind, for example, fire also burns a
+neighbouring tree.
 
 ## Run it locally
 

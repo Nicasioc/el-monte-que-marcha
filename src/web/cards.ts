@@ -59,7 +59,6 @@ export function treeArt(a: Tree): string {
 }
 
 export const cardBack = use('back');
-export const winterArt = use('winter');
 export const weatherArt = (c: Weather): string => use(`weather-${c}`);
 export const teamCardArt = (e: Team): string => use(e === 'native' ? 'team-native' : 'team-exotic');
 

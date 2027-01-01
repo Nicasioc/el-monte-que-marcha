@@ -5,7 +5,7 @@ import type { GameOptions } from '../src/rules/index.ts';
 import { startLocal } from '../src/session/local.ts';
 import { stepsBetween } from '../src/web/steps.ts';
 
-const VARIANTS: GameOptions[] = [{}, { winter: true }, { weather: true }, { winter: true, weather: true }];
+const VARIANTS: GameOptions[] = [{}, { weather: true }];
 
 test('every move is told one thing at a time, in order, and ends in the real view', async () => {
   const kinds = new Set<string>();
@@ -32,7 +32,7 @@ test('every move is told one thing at a time, in order, and ends in the real vie
       }
     }
   }
-  for (const kind of ['', 'end', 'winter+end', 'weather']) assert.ok(kinds.has(kind), `no game had "${kind}"`);
+  for (const kind of ['', 'end', 'weather']) assert.ok(kinds.has(kind), `no game had "${kind}"`);
 });
 
 test('a view that is not one move later is only shown', async () => {

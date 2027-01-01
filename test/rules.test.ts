@@ -16,7 +16,7 @@ const actionCard = (type: 'water' | 'pest' | 'transplant' | 'fire'): Card => ({ 
 /** Hand-made 2-player game; player 0 is in turn. `deck` belongs to player 1, who draws next: its last card is the top one. */
 function setUp(board: Tree[], hand0: Card[], deck: Card[] = [], hand1: Card[] = [actionCard('water')]): Game {
   return {
-    phase: 'play', turn: 0, winterIn: null, weather: null, board, events: [], result: null, rng: 1,
+    phase: 'play', turn: 0, weather: null, board, events: [], result: null, rng: 1,
     players: [
       { name: 'Ana', team: 'native', hand: hand0, deck: [] },
       { name: 'Beto', team: 'exotic', hand: hand1, deck },
@@ -124,24 +124,6 @@ test('fire is kept in hand and never burns the same tree twice', () => {
   assert.deepEqual(legalMoves(burnt), [{ type: 'discard', card: fireCard.id }]);
 });
 
-test('in the surprise ending Winter comes after one of the last 6 moves, never after the last', () => {
-  const lengths = new Set<number>();
-  for (let s = 0; s < 600; s++) {
-    let p = createGame(s % 2 ? ['a', 'b'] : ['a', 'b', 'c', 'd'], s, { winter: true });
-    let moves = 0;
-    for (; p.phase !== 'end'; moves++) {
-      const v = viewFor(p, p.turn);
-      assert.ok(v.winter && !('winterIn' in v), 'when it comes is secret');
-      p = play(p, p.turn, legalMoves(p)[0]!);
-    }
-    lengths.add(moves);
-    assert.deepEqual(p.events.slice(-2), [{ type: 'winter' }, { type: 'end' }]);
-    assert.ok(p.result);
-  }
-  assert.deepEqual([...lengths].sort(), [18, 19, 20, 21, 22, 23]);
-  assert.equal(viewFor(createGame(['a', 'b'], 1), 0).winter, false);
-});
-
 const withWeather = (p: Game, card: Weather | null, deck: Weather[] = ['sun'], turnsLeft = 2): Game =>
   ({ ...p, weather: { deck, card, turnsLeft } });
 
@@ -230,19 +212,6 @@ test('with the weather deck turns always alternate and the game lasts as long as
     }
   }
   assert.deepEqual([...frostSpots].sort(), [1, 2, 3]);
-});
-
-test('with both variants the weather changes until Winter comes', () => {
-  const lengths = new Set<number>();
-  for (let s = 0; s < 400; s++) {
-    let p = createGame(s % 2 ? ['a', 'b'] : ['a', 'b', 'c', 'd'], s, { winter: true, weather: true });
-    let moves = 0;
-    for (; p.phase !== 'end'; moves++) p = play(p, p.turn, legalMoves(p)[0]!);
-    lengths.add(moves);
-    assert.deepEqual(p.events.slice(-2), [{ type: 'winter' }, { type: 'end' }]);
-    assert.equal(p.events.filter((e) => e.type === 'weather').length, Math.floor((moves - 1) / 3));
-  }
-  assert.deepEqual([...lengths].sort(), [18, 19, 20, 21, 22, 23]);
 });
 
 test('you can only discard when nothing is playable', () => {

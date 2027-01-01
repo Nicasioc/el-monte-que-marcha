@@ -41,7 +41,6 @@ export type GameEvent =
   | { type: 'fire'; player: number; tree: string; other?: string }
   | { type: 'transplant'; player: number; a: string; b: string }
   | { type: 'discarded'; player: number }
-  | { type: 'winter' }
   | { type: 'weather'; weather: Weather }
   | { type: 'end' };
 
@@ -50,8 +49,6 @@ export type Game = {
   phase: 'play' | 'end';
   players: Player[];
   turn: number;
-  /** Optional: moves left until the surprise ending. Secret. */
-  winterIn: number | null;
   /** Optional: the weather deck. */
   weather: WeatherState | null;
   board: Tree[];
@@ -60,8 +57,8 @@ export type Game = {
   rng: number;
 };
 
-/** The variants. They can be combined. */
-export type GameOptions = { winter?: boolean; weather?: boolean };
+/** The variants. */
+export type GameOptions = { weather?: boolean };
 
 export type Move =
   | { type: 'tree'; card: string; x: number; y: number }
@@ -72,7 +69,7 @@ export type Move =
   /** Only legal when no card in hand can be played. */
   | { type: 'discard'; card: string };
 
-/** What one player can see: no other hands, no deck order and no clue of when Winter comes. */
+/** What one player can see: no other hands and no deck order. */
 export type PlayerView = {
   me: number;
   phase: Game['phase'];
@@ -82,8 +79,6 @@ export type PlayerView = {
   players: { name: string; cards: number; team: Team }[];
   /** Cards still to be drawn, adding up everyone's decks. */
   cardsInDeck: number;
-  /** Whether the surprise ending is on. */
-  winter: boolean;
   weather: { card: Weather | null; cardsInDeck: number; turnsLeft: number } | null;
   board: Tree[];
   events: GameEvent[];

@@ -68,18 +68,12 @@ export function createGame(names: string[], seed: number, options: GameOptions =
     phase: 'play',
     players: names.map((name, i) => ({ name, team: teams[i]!, ...shares[i]! })),
     turn: Math.floor(opener.value * names.length),
-    winterIn: null,
     weather: null,
     board: [],
     events: [],
     result: null,
     rng,
   };
-  if (options.winter) {
-    const r = nextRandom(p.rng);
-    p.rng = r.state;
-    p.winterIn = cardsLeft(p) - 1 - Math.floor(r.value * CONFIG.winterMoves);
-  }
   if (options.weather) {
     const { deck: cards, rng: after } = createWeatherDeck(p.rng);
     p.rng = after;
@@ -106,11 +100,6 @@ function endGame(p: Game): void {
 
 function passTurn(p: Game): void {
   if (cardsLeft(p) === 0) {
-    endGame(p);
-    return;
-  }
-  if (p.winterIn !== null && --p.winterIn === 0) {
-    p.events.push({ type: 'winter' });
     endGame(p);
     return;
   }
@@ -292,7 +281,6 @@ export function viewFor(p: Game, me: number): PlayerView {
     myHand: own.hand,
     players: p.players.map((j) => ({ name: j.name, cards: j.hand.length, team: j.team })),
     cardsInDeck: p.players.reduce((n, j) => n + j.deck.length, 0),
-    winter: p.winterIn !== null,
     weather: p.weather ? {
       card: p.weather.card,
       cardsInDeck: p.weather.deck.length,

@@ -4,7 +4,7 @@
  */
 import { CONFIG, TEAMS, freeSpots } from '../rules/index.ts';
 import type { ActionCard, Card, Team, Tree, TreeCard, Weather } from '../rules/index.ts';
-import { boardSpot, boardTree, cardArt, cardBack, handCard, planMark, svg, teamCardArt, weatherArt, winterArt } from '../web/cards.ts';
+import { boardSpot, boardTree, cardArt, cardBack, handCard, planMark, svg, teamCardArt, weatherArt } from '../web/cards.ts';
 import type { TreeState } from '../web/cards.ts';
 import type { Bounds } from '../web/board.ts';
 
@@ -128,7 +128,6 @@ export const page = (): string => `<h1>Card gallery</h1>
   ${section('cards', 'Other cards', tiles([
     ...Object.entries(ACTIONS).map(([type, name]) => tile(name, svg(cardArt(action(type as ActionCard['type']))))),
     tile('Back', svg(cardBack)),
-    tile('Winter', svg(winterArt)),
     ...TEAMS.map((team) => tile(`${TEAM[team]} team`, svg(teamCardArt(team)))),
   ]))}
   ${section('weather', 'Weather', tiles(Object.entries(WEATHER).map(([type, name]) =>

@@ -9,8 +9,6 @@ export const CONFIG = {
   actions: { water: 3, pest: 3, transplant: 4, fire: 2 },
   /** Every starting hand has these. They always include a tree, so whoever opens can plant. */
   startingHand: { trees: 2, actions: 1 },
-  /** In the surprise ending Winter comes after one of the last moves, never after the very last: how many there are. */
-  winterMoves: 6,
   weather: {
     common: ['sun', 'rain', 'drought', 'heat', 'wind', 'mud'] as const,
     /**

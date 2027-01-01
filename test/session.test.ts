@@ -22,10 +22,10 @@ const pick = (v: PlayerView, n: number): Move => {
   return options[n % options.length]!;
 };
 
-const ENDINGS: Record<string, GameOptions> = { normal: {}, winter: { winter: true }, weather: { weather: true }, both: { winter: true, weather: true } };
+const VARIANTS: Record<string, GameOptions> = { normal: {}, weather: { weather: true } };
 
-for (const [ending, options] of Object.entries(ENDINGS)) {
-  test(`a session plays whole games without showing any secret (${ending})`, async () => {
+for (const [variant, options] of Object.entries(VARIANTS)) {
+  test(`a session plays whole games without showing any secret (${variant})`, async () => {
     for (const count of [2, 4]) {
       for (let seed = 0; seed < 40; seed++) {
         const store = memory();
@@ -39,7 +39,7 @@ for (const [ending, options] of Object.entries(ENDINGS)) {
           // The full game is only in the store: compare it with what the screen got.
           const game = store.load()!;
           assert.equal(v.me, game.turn);
-          assert.ok(!('winterIn' in v) && !('rng' in v) && !(v.weather && 'deck' in v.weather));
+          assert.ok(!('rng' in v) && !(v.weather && 'deck' in v.weather));
           const hidden = game.players.flatMap((j, i) => [...j.deck, ...(i === v.me ? [] : j.hand)]);
           const text = JSON.stringify(v);
           for (const c of hidden) assert.ok(!text.includes(`"id":"${c.id}"`), `${c.id} is visible`);
@@ -53,7 +53,7 @@ for (const [ending, options] of Object.entries(ENDINGS)) {
     }
   });
 
-  test(`the preview from a view matches the board after playing (${ending})`, () => {
+  test(`the preview from a view matches the board after playing (${variant})`, () => {
     for (let seed = 0; seed < 15; seed++) {
       let p = createGame(names(seed % 2 ? 2 : 4), seed, options);
       for (let step = 0; p.phase !== 'end'; step++) {
@@ -105,7 +105,7 @@ test('nobody hears about a game after they stop listening', async () => {
 });
 
 test('a closed game continues where it was, and a forgotten one does not come back', async () => {
-  for (const options of Object.values(ENDINGS)) {
+  for (const options of Object.values(VARIANTS)) {
     const store = memory();
     let session = startLocal(names(4), options, store, 9);
     for (let step = 0; session.view().phase !== 'end'; step++) {
@@ -155,12 +155,12 @@ test('slots share one key, keep each other and survive a full or missing storage
   settings.save({ count: 2 });
 });
 
-test('a game saved with a Winter card in the weather deck can be finished without it', async () => {
+test('a game saved when Winter could end it can be finished without it', async () => {
   const store = memory();
   startLocal(names(2), { weather: true }, store, 5);
   const saved = store.load()!;
   saved.weather!.deck.splice(1, 0, 'winter' as never);
-  store.save(saved);
+  store.save({ ...saved, winterIn: 20 } as typeof saved);
   const session = resumeLocal(store)!;
   let moves = 0;
   for (; session.view().phase !== 'end'; moves++) await session.play(pick(session.view(), moves));
