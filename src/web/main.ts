@@ -10,7 +10,7 @@ import { forgetLocal, resumeLocal, startLocal } from '../session/local.ts';
 import type { Session } from '../session/session.ts';
 import { slot } from '../session/storage.ts';
 import { teamCardArt, boardSpot, boardTree, cardArt, definitions, handCard, weatherArt, winterArt, cardBack, svg } from './cards.ts';
-import { CELL, createBoard } from './board.ts';
+import { createBoard } from './board.ts';
 import type { Rect } from './board.ts';
 import { createStage } from './stage.ts';
 import { stepsBetween } from './steps.ts';
@@ -152,7 +152,7 @@ async function show(next: PlayerView, mine: boolean) {
 
 function playTheirs(event: Extract<GameEvent, { player: number }>, before: Tree[], from: Rect | null) {
   board.bringIntoView(drawn.filter((a) => treesIn(event).includes(a.card.id)));
-  return stage.play(event, before, drawn, from ?? squareOf(`.players li:nth-child(${event.player + 1})`), true);
+  return stage.play(event, before, drawn, from ?? squareOf(`.players li:nth-child(${event.player + 1})`), true, view?.weather?.card);
 }
 
 const treesIn = (e: GameEvent | Move): string[] => {
@@ -286,10 +286,10 @@ function draw() {
   drawn = preview;
   tried = proposal;
   if (!changed) return;
-  if (proposal) stage.play(proposal, before, preview, origin, false);
+  if (proposal) stage.play(proposal, before, preview, origin, false, v.weather?.card);
   else if (back) {
     const used = v.myHand.find((c) => c.id === back.card);
-    if (used) stage.undo(back, cardArt(used), leaving.filter((r) => r !== null), preview, squareOf(`[data-card="${used.id}"] svg`));
+    if (used) stage.undo(back, cardArt(used, v.weather?.card), leaving.filter((r) => r !== null), preview, squareOf(`[data-card="${used.id}"] svg`));
   }
 }
 
@@ -412,7 +412,9 @@ function drawBoard(v: PlayerView, trees: Tree[]) {
 
   const best = v.result && new Set(TEAMS.flatMap((e) => v.result!.forests[e].trees));
 
-  const cards = trees.map((a) => {
+  // A frame goes a little over the neighbours, so the trees that have one are drawn last.
+  const height = (a: Tree) => (chosen.has(a.card.id) ? 2 : eligible.has(a.card.id) ? 1 : 0);
+  const cards = trees.toSorted((a, b) => height(a) - height(b)).map((a) => {
     const id = a.card.id;
     return boardTree(a, { eligible: eligible.has(id), chosen: chosen.has(id), faded: !!best && !best.has(id) });
   }).join('');
