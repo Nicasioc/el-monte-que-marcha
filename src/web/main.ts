@@ -484,7 +484,10 @@ app.addEventListener('click', (e) => {
   const b = (e.target as Element).closest('button');
   if (!b) return;
   if (b.dataset.card) selectCard(b.dataset.card);
-  else if (b.classList.contains('recenter')) board.recenter();
+  else if (b.classList.contains('recenter')) {
+    stage.skip();
+    board.recenter();
+  }
   else if (b.classList.contains('help')) {
     askToQuit(false);
     rulesDialog.showModal();

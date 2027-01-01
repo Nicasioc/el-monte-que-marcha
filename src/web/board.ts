@@ -15,7 +15,10 @@ const TOP_MARGIN = 40;
 
 export type Board = ReturnType<typeof createBoard>;
 
-/** `onShift` is called when the board jumps, whether a finger moves it or the screen changes size. */
+/**
+ * `onShift` is called when the board leaves the place things were moving over: a finger moves it, a tap zooms in or the
+ * screen changes size. `recenter` does not call it, because what starts with it already aims at the final place.
+ */
 export function createBoard(onTap: (target: string) => void, onShift: () => void = () => {}) {
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   svg.setAttribute('class', 'board');
@@ -66,6 +69,7 @@ export function createBoard(onTap: (target: string) => void, onShift: () => void
   }
 
   function zoomToTap(p: { x: number; y: number }) {
+    onShift();
     const k = COMFORTABLE_TAP / CELL;
     v = {
       k,
