@@ -51,15 +51,15 @@ export const teamCardArt = (e: Team): string => use(e === 'native' ? 'team-nativ
 export const svg = (art: string): string => `<svg viewBox="0 0 100 100" aria-hidden="true">${art}</svg>`;
 
 /** How a tree on the board looks at a given moment. */
-export type TreeState = { eligible?: boolean; chosen?: boolean; new?: boolean; faded?: boolean };
+export type TreeState = { eligible?: boolean; chosen?: boolean; faded?: boolean };
 
 /** A tree in its place on the board. It can be tapped when it is eligible. */
 export function boardTree(a: Tree, state: TreeState = {}): string {
-  const cls = ['card', state.eligible && 'eligible', state.chosen && 'chosen', state.new && 'new', state.faded && 'faded']
+  const cls = ['card', state.eligible && 'eligible', state.chosen && 'chosen', state.faded && 'faded']
     .filter(Boolean).join(' ');
   const label = `${a.card.team === 'native' ? 'Nativo' : 'Exótico'}, fuerza ${strength(a)}${a.burnt ? ', quemado' : ''}`;
   const button = state.eligible ? ` data-target="${a.card.id}" role="button" tabindex="0"` : ' role="img"';
-  return `<g transform="translate(${a.x * CELL} ${a.y * CELL}) scale(1.006)"><g class="${cls}"${button} aria-label="${label}">
+  return `<g data-tree="${a.card.id}" transform="translate(${a.x * CELL} ${a.y * CELL}) scale(1.006)"><g class="${cls}"${button} aria-label="${label}">
       ${treeArt(a)}<rect class="ring backing" x="5" y="5" width="90" height="90" rx="4"/><rect class="ring" x="5" y="5" width="90" height="90" rx="4"/></g></g>`;
 }
 
@@ -76,7 +76,7 @@ const isDisabled = (c: Card, weather?: Weather | null) =>
 const boost = (c: Card, weather?: Weather | null) =>
   c.type === 'water' && weather === 'rain' ? ' +2' : c.type === 'pest' && weather === 'heat' ? ' −2' : '';
 
-/** A card in the hand, with its name. */
-export const handCard = (c: Card, selected: boolean, weather?: Weather | null): string =>
-  `<button type="button" data-card="${c.id}" aria-pressed="${selected}"${isDisabled(c, weather) ? ' class="disabled"' : ''}>${svg(cardArt(c))}<span>${
+/** A card in the hand, with its name. It is `away` while the board shows how it would be played. */
+export const handCard = (c: Card, selected: boolean, weather?: Weather | null, away = false): string =>
+  `<button type="button" data-card="${c.id}" aria-pressed="${selected}"${isDisabled(c, weather) || away ? ` class="${away ? 'away' : 'disabled'}"` : ''}>${svg(cardArt(c))}<span>${
     c.type === 'tree' ? `${c.team === 'native' ? 'Nativo' : 'Exótico'}<span class="sr-only"> de ${c.value}</span>` : CARD_NAME[c.type] + boost(c, weather)}</span></button>`;

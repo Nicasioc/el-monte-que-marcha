@@ -14,8 +14,6 @@
 .s35 { width: 35px; align-self: end; }
 /* The hand never gets this small, so its names do not fit. */
 .s60 .cards span, .s35 .cards span { display: none; }
-/* Holds the entrance halfway, to see it still. */
-#gallery .new { animation-delay: -.15s; animation-play-state: paused; }
 /* As wide as the screen, and as tall as the board needs. */
 #gallery .field { height: calc(min(100vw, 990px) * 6 / 13 + 40px); margin-bottom: 12px; }
 #gallery .board { pointer-events: none; }

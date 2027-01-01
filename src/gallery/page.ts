@@ -61,17 +61,16 @@ const BOARD: [label: string, tree: Tree, state: TreeState][] = [
   ['Selected', tree('exotic', 2), { chosen: true }],
   ['Selected, with tokens', tree('native', 4, tokens), { eligible: true, chosen: true }],
   ['Selected, burnt', tree('exotic', 4, { burnt: true }), { eligible: true, chosen: true }],
-  ['Just played, halfway', tree('native', 3), { new: true }],
-  ['Just played, halfway', tree('exotic', 3), { new: true }],
   ['Faded at the end', tree('native', 4), { faded: true }],
   ['Faded at the end', tree('exotic', 4), { faded: true }],
   ['Faded, with tokens', tree('native', 4, tokens), { faded: true }],
   ['Faded, burnt', tree('exotic', 4, { burnt: true }), { faded: true }],
 ];
 
-const HAND: [label: string, card: Card, selected: boolean, weather?: Weather][] = [
+const HAND: [label: string, card: Card, selected: boolean, weather?: Weather, away?: boolean][] = [
   ['In the hand', treeCard('native', 3), false],
   ['Selected', treeCard('exotic', 3), true],
+  ['Being tried on the board', treeCard('exotic', 3), true, undefined, true],
   ['Water, no effect in drought', action('water'), false, 'drought'],
   ['The same, selected', action('water'), true, 'drought'],
   ['Transplant, no effect in mud', action('transplant'), false, 'mud'],
@@ -125,7 +124,7 @@ export const page = (): string => `<h1>Card gallery</h1>
     ...BOARD.map(([label, a, state]) => tile(label, svg(boardTree(a, state)))),
     tile('Free spot', svg(boardSpot({ x: 0, y: 0 }))),
   ]))}
-  ${section('hand-states', 'Cards in the hand', tiles(HAND.map(([label, c, selected, weather]) =>
-    tile(label, `<div class="cards" style="--n:1">${handCard(c, selected, weather)}</div>`)), 'wide'))}
+  ${section('hand-states', 'Cards in the hand', tiles(HAND.map(([label, c, selected, weather, away]) =>
+    tile(label, `<div class="cards" style="--n:1">${handCard(c, selected, weather, away)}</div>`)), 'wide'))}
   ${section('boards', 'A board 11 trees wide, seen whole', Object.entries(boards).map(([name, { label }]) =>
     `<div class="field" data-board="${name}"><p class="notice">${label}</p></div>`).join(''))}`;

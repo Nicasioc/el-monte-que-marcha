@@ -31,6 +31,8 @@ npm run screenshots # the card gallery on a phone and on a computer, in screensh
   when something changes. `local.ts` runs the game on this phone and saves it; online play or bots go here too.
 - `src/web`: the board. It only knows a `Session` and its `PlayerView`, which leaves out other players' hands and teams
   and the deck order. It never touches a `Game`: previews come from `boardAfter`, which works from the view.
+  `stage.ts` holds every animation and its timing: the board is drawn as it ends up and moving copies cover it meanwhile.
+  `steps.ts` splits a change into the things to show one at a time.
 - `src/gallery`: a page with every card in every state at three sizes, for development only: `gallery.html` under
   `npm run dev`. It draws with the same functions as the board, in `src/web/cards.ts`. A test fails if a card is missing.
 - `.github/workflows/pages.yml`: checks every pull request and publishes `main` to GitHub Pages. The site lives in a
