@@ -10,7 +10,7 @@ import { forgetLocal, resumeLocal, startLocal } from '../session/local.ts';
 import type { Session } from '../session/session.ts';
 import { slot } from '../session/storage.ts';
 import { teamCardArt, boardSpot, boardTree, cardArt, definitions, handCard, weatherArt, winterArt, cardBack, svg } from './cards.ts';
-import { CELL, createBoard } from './board.ts';
+import { createBoard } from './board.ts';
 import type { Rect } from './board.ts';
 import { createStage } from './stage.ts';
 import { stepsBetween } from './steps.ts';

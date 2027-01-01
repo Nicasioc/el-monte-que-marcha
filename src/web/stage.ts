@@ -333,7 +333,8 @@ export function createStage(board: Board) {
         const counted = new Set(forests.flat());
         for (const id of all) {
           const el = board.tree(id)?.firstElementChild;
-          if (el && !counted.has(id)) go(el, [{ opacity: 1 }, { opacity: 0.35 }], TIME.forest);
+          // It ends at whatever the stylesheet gives a faded tree.
+          if (el && !counted.has(id)) go(el, [{ opacity: 1, offset: 0 }], TIME.forest);
         }
         forests.forEach((trees, i) => {
           for (const id of trees) {
