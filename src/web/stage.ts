@@ -3,16 +3,16 @@
  * as it ends up; the stage covers it with moving copies and takes them away. Those copies are HTML layers that only
  * change their transform and opacity, so a full board does not have to be painted again on every frame.
  */
-import type { GameEvent, Move, Tree, Weather } from '../rules/index.ts';
+import type { GameEvent, Tree, Weather } from '../rules/index.ts';
 import type { Board, Rect } from './board.ts';
 import { cardArt, cardBack, svg, treeArt } from './cards.ts';
 
 type Point = { x: number; y: number };
 export type Caption = { name: string; effect: string };
 
-/** Milliseconds. Skipping a scene or confirming a move jumps to its end. */
+/** Milliseconds. Skipping a scene jumps to its end. */
 const TIME = {
-  fromHand: 340, fromName: 560, back: 240, walk: 1250, walkBack: 450, wind: 420, settle: 240,
+  fromHand: 420, fromName: 560, walk: 1250, wind: 420, 
   still: 800, turnOver: 420, read: 1300, stow: 320, forest: 420,
 };
 
@@ -46,8 +46,6 @@ export function createStage(board: Board) {
 
   const running = new Set<Animation>();
   const hidden = new Set<SVGElement>();
-  /** The copies that stand for a card or a tree, by id. */
-  const copies = new Map<string, HTMLElement>();
   let scene = 0;
 
   function clear() {
@@ -56,7 +54,6 @@ export function createStage(board: Board) {
     running.clear();
     for (const el of hidden) el.style.opacity = '';
     hidden.clear();
-    copies.clear();
     field.replaceChildren();
     screen.replaceChildren();
   }
@@ -107,10 +104,9 @@ export function createStage(board: Board) {
   };
 
   /** A card in the air: it rises, turns a little and lands. */
-  function fly(id: string, art: string, from: Rect, to: Rect, ms: number, fadeOut = false) {
+  function fly(art: string, from: Rect, to: Rect, ms: number, fadeOut = false) {
     const el = layer(screen, to, svg(art));
     el.className = 'flying';
-    copies.set(id, el);
     const d = shift(from, to);
     const s = from.size / to.size;
     const middle = `translate(${d.x * 0.4}px, ${d.y * 0.4 - to.size * 0.25}px) rotate(${d.x > 0 ? 7 : -7}deg) scale(${Math.max(1, (s + 1) / 2) * 1.15})`;
@@ -121,22 +117,20 @@ export function createStage(board: Board) {
     ], ms);
   }
 
-  /** Two trees trade places, each keeping to its right (or left, to go back the same way) so they pass side by side. */
-  function walk(trees: { id: string; art: string; from: Rect; to: Rect }[], ms: number, lane: 1 | -1 = 1) {
+  /** Two trees trade places, each keeping to its right so they pass side by side. */
+  function walk(trees: { id: string; art: string; from: Rect; to: Rect }[], start: number) {
+    const ms = TIME.walk;
     for (const { to } of trees) layer(field, to, svg(PIT));
     for (const { id, art, from, to } of trees) {
       hide(id);
       const d = shift(from, to);
       const length = Math.hypot(d.x, d.y) || 1;
       const [ux, uy] = [-d.x / length, -d.y / length];
-      // Halfway through a walk they are already apart, so they go straight.
-      const apart = Math.min(Math.abs(d.x), Math.abs(d.y)) > 2;
-      const side = apart ? 0 : lane * 0.43 * to.size;
+      const side = 0.43 * to.size;
       const angle = (Math.atan2(uy, ux) * 180) / Math.PI;
       const at = (t: number, out: number, scale: number) =>
         `translate(${d.x * (1 - t) - uy * side * out}px, ${d.y * (1 - t) + ux * side * out}px) scale(${scale})`;
       const el = layer(field, to, `<i class="roots" style="transform:rotate(${angle}deg)"><b>${svg(roots(0))}</b><b>${svg(roots(1))}</b></i><i class="walker">${svg(art)}</i>`);
-      copies.set(id, el);
       go(el, [
         { transform: at(0, 0, 1) },
         { transform: at(0, 0, 0.8), offset: 0.14 },
@@ -145,16 +139,16 @@ export function createStage(board: Board) {
         { transform: at(1, 0, 0.8), offset: 0.88 },
         { transform: at(1, 0, 1.06), offset: 0.95 },
         { transform: at(1, 0, 1) },
-      ], ms, 0, 'linear');
+      ], ms, start, 'linear');
       const steps = Math.max(1, Math.round(ms / 300));
-      go(el.querySelector('.walker')!, [{ transform: 'rotate(-4deg)' }, { transform: 'rotate(4deg)' }, { transform: 'rotate(-4deg)' }], (ms * 0.8) / steps, ms * 0.1, 'ease-in-out', steps);
+      go(el.querySelector('.walker')!, [0, -4, 4, 0].map((r) => ({ transform: `rotate(${r}deg)` })), (ms * 0.8) / steps, start + ms * 0.1, 'ease-in-out', steps);
       el.querySelectorAll('b').forEach((b, i) => {
         const [there, back] = i ? ['translateX(-9%)', 'translateX(9%)'] : ['translateX(9%)', 'translateX(-9%)'];
-        go(b, [{ transform: there }, { transform: back }, { transform: there }], (ms * 0.8) / steps, ms * 0.1, 'ease-in-out', steps);
+        go(b, [{ transform: there }, { transform: back }, { transform: there }], (ms * 0.8) / steps, start + ms * 0.1, 'ease-in-out', steps);
       });
-      go(el.querySelector('.roots')!, [{ opacity: 0 }, { opacity: 1, offset: 0.14 }, { opacity: 1, offset: 0.86 }, { opacity: 0, offset: 0.95 }, { opacity: 0 }], ms, 0, 'linear');
-      dust(from, ms * 0.06);
-      dust(to, ms * 0.86);
+      go(el.querySelector('.roots')!, [{ opacity: 0 }, { opacity: 1, offset: 0.14 }, { opacity: 1, offset: 0.86 }, { opacity: 0, offset: 0.95 }, { opacity: 0 }], ms, start, 'linear');
+      dust(from, start + ms * 0.06);
+      dust(to, start + ms * 0.86);
     }
   }
 
@@ -199,23 +193,28 @@ export function createStage(board: Board) {
     go(el, [{ transform: `${at(-55)} scale(.6)`, opacity: 0 }, { transform: at(-40), opacity: 1, offset: 0.18 }, { transform: at(40), opacity: 1, offset: 0.82 }, { transform: `${at(55)} scale(.6)`, opacity: 0 }], 600, start, 'linear');
   }
 
-  /** What a move does to the board. `from` is where the card comes from; a transplant played by hand needs none. */
-  function act(e: Move | GameEvent, before: Tree[], after: Tree[], from: Rect | null, ms: number, weather?: Weather | null) {
+  /** What a move does to the board. `from` is where the card comes from. */
+  function act(e: GameEvent, before: Tree[], after: Tree[], from: Rect | null, ms: number, weather?: Weather | null) {
     const find = (id: string) => before.find((a) => a.card.id === id)!;
     /** An action card goes to its tree and vanishes there. Returns when its effect starts. */
     const send = (type: 'water' | 'pest' | 'fire' | 'transplant', at: Rect) => {
       if (!from) return 0;
       const small = { left: at.left + at.size * 0.15, top: at.top + at.size * 0.15, size: at.size * 0.7 };
-      fly('action', cardArt({ id: type, type }, weather), from, small, ms, true);
+      fly(cardArt({ id: type, type }, weather), from, small, ms, true);
       return ms * 0.8;
     };
     switch (e.type) {
-      case 'tree':
       case 'planted': {
         const tree = after.find((a) => a.card.id === e.card)!;
         hide(e.card);
-        if (from) fly(e.card, treeArt(tree), from, board.place(tree), ms);
+        if (from) fly(treeArt(tree), from, board.place(tree), ms);
         dust(board.place(tree), ms * 0.92);
+        break;
+      }
+      case 'transplant': {
+        const [a, b] = [board.place(find(e.a)), board.place(find(e.b))];
+        const start = send(e.type, { left: (a.left + b.left) / 2, top: (a.top + b.top) / 2, size: a.size });
+        walk([{ id: e.a, art: treeArt(find(e.a)), from: a, to: b }, { id: e.b, art: treeArt(find(e.b)), from: b, to: a }], start);
         break;
       }
       case 'water': water(find(e.tree), send(e.type, board.place(find(e.tree)))); break;
@@ -237,54 +236,17 @@ export function createStage(board: Board) {
     clear,
     /** Jumps to the end of what is moving. */
     skip() { for (const a of running) a.finish(); },
-    /** Where a card is right now, if it is moving. */
-    where(id: string): Rect | null {
-      const r = copies.get(id)?.getBoundingClientRect();
-      return r ? { left: r.left, top: r.top, size: r.width } : null;
-    },
-
-    /** Plays a move on the board. Someone else's comes from their name and takes a little longer to follow. */
-    play(e: Move | GameEvent, before: Tree[], after: Tree[], from: Rect | null, theirs: boolean, weather?: Weather | null): Promise<void> {
+    /** Plays a move on the board: the card travels and then does its work. Someone else's takes a little longer. */
+    play(e: GameEvent, before: Tree[], after: Tree[], from: Rect | null, theirs: boolean, weather?: Weather | null): Promise<void> {
       if (reduced.matches) return run(() => { if (theirs) wait(TIME.still); });
       return run(() => {
         const ms = theirs ? TIME.fromName : TIME.fromHand;
-        if (e.type === 'transplant') {
-          walk([e.a, e.b].map((id) => {
-            const [a, b] = [before, after].map((trees) => trees.find((t) => t.card.id === id)!);
-            return { id, art: treeArt(a!), from: board.place(a!), to: board.place(b!) };
-          }), TIME.walk);
-        } else if (e.type === 'discarded' && from) {
+        if (e.type === 'discarded' && from) {
           const f = field.getBoundingClientRect();
           const size = Math.min(110, f.height * 0.4);
-          fly('action', cardBack, from, { left: f.left + (f.width - size) / 2, top: f.top + (f.height - size) / 2, size }, ms * 1.4, true);
+          fly(cardBack, from, { left: f.left + (f.width - size) / 2, top: f.top + (f.height - size) / 2, size }, ms * 1.4, true);
         } else {
           act(e, before, after, from, ms, weather);
-        }
-      });
-    },
-
-    /** Takes back a move that was only being tried: the card returns to the hand and the trees to their place. */
-    undo(move: Move, art: string, from: Rect[], after: Tree[], hand: Rect | null): Promise<void> {
-      if (reduced.matches) return Promise.resolve();
-      return run(() => {
-        if (move.type === 'transplant') {
-          walk([move.a, move.b].map((id, i) => {
-            const tree = after.find((t) => t.card.id === id)!;
-            return { id, art: treeArt(tree), from: from[i]!, to: board.place(tree) };
-          }), TIME.walkBack, -1);
-        } else if (hand && from[0]) {
-          fly('action', art, from[0], hand, TIME.back);
-        }
-      });
-    },
-
-    /** A short beat on the trees of a move that has just been confirmed. */
-    settle(ids: string[]): Promise<void> {
-      return run(() => {
-        if (reduced.matches) return;
-        for (const id of ids) {
-          const el = board.tree(id)?.firstElementChild;
-          if (el) go(el, [{ transform: 'scale(1)' }, { transform: 'scale(1.08)' }, { transform: 'scale(1)' }], TIME.settle);
         }
       });
     },

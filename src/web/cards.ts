@@ -1,6 +1,6 @@
 // The cards are the SVG files in the `cards` folder. To change a drawing, just replace its file.
 import { CONFIG, strength } from '../rules/index.ts';
-import type { Tree, Card, Weather, Team } from '../rules/index.ts';
+import type { ActionCard, Tree, Card, Weather, Team } from '../rules/index.ts';
 import { CELL } from './board.ts';
 
 const files = import.meta.glob<string>('./cards/*.svg', { query: '?raw', import: 'default', eager: true });
@@ -66,11 +66,11 @@ export const teamCardArt = (e: Team): string => use(e === 'native' ? 'team-nativ
 export const svg = (art: string): string => `<svg viewBox="0 0 100 100" aria-hidden="true">${art}</svg>`;
 
 /** How a tree on the board looks at a given moment. */
-export type TreeState = { eligible?: boolean; chosen?: boolean; faded?: boolean };
+export type TreeState = { eligible?: boolean; chosen?: boolean; planned?: boolean; faded?: boolean };
 
 /** A tree in its place on the board. Its frame runs along the edge, clear of the number and the tokens. It can be tapped when it is eligible. */
 export function boardTree(a: Tree, state: TreeState = {}): string {
-  const cls = ['card', state.eligible && 'eligible', state.chosen && 'chosen', state.faded && 'faded']
+  const cls = ['card', state.eligible && 'eligible', state.chosen && 'chosen', state.planned && 'planned', state.faded && 'faded']
     .filter(Boolean).join(' ');
   const label = `${a.card.team === 'native' ? 'Nativo' : 'Exótico'}, fuerza ${strength(a)}${a.burnt ? ', quemado' : ''}`;
   const button = state.eligible ? ` data-target="${a.card.id}" role="button" tabindex="0"` : ' role="img"';
@@ -82,6 +82,22 @@ export function boardTree(a: Tree, state: TreeState = {}): string {
 export const boardSpot = ({ x, y }: { x: number; y: number }): string =>
   `<g class="spot" data-target="${x},${y}" role="button" tabindex="0" aria-label="Lugar libre, columna ${x}, fila ${y}" transform="translate(${x * CELL} ${y * CELL})"><rect x="8" y="8" width="84" height="84" rx="6"/><path d="M50 38V62M38 50H62"/></g>`;
 
+/**
+ * What a chosen card is about to do to a tree, clear of its number and its tokens. A transplant is marked between its
+ * two trees.
+ */
+export function planMark(type: ActionCard['type'], a: { x: number; y: number }, b = a, text = ''): string {
+  const between = type === 'transplant';
+  const [x, y] = between ? [(a.x + b.x) / 2 + 0.5, (a.y + b.y) / 2 + 0.5] : [a.x + 0.28, a.y + 0.68];
+  const inside = {
+    water: `<circle r="23"/><text y="10" font-size="30">${text}</text>`,
+    pest: `<circle r="23"/><text y="10" font-size="30">${text}</text>`,
+    fire: use('token-fire', -24, -24, 48),
+    transplant: `<circle r="25"/><path transform="rotate(${a.x === b.x ? 90 : 0})" d="M-14 -7H13M6 -14L13 -7L6 0M14 7H-13M-6 0L-13 7L-6 14"/>`,
+  }[type];
+  return `<g class="chip plan ${type}" transform="translate(${x * CELL} ${y * CELL})">${inside}</g>`;
+}
+
 const CARD_NAME: Record<Card['type'], string> = {
   tree: 'Árbol', water: 'Riego', pest: 'Plaga', transplant: 'Trasplante', fire: 'Incendio',
 };
@@ -89,7 +105,7 @@ const CARD_NAME: Record<Card['type'], string> = {
 const isDisabled = (c: Card, weather?: Weather | null) =>
   (c.type === 'water' && weather === 'drought') || (c.type === 'transplant' && weather === 'mud');
 
-/** A card in the hand, with its name. It is `away` while the board shows how it would be played. */
-export const handCard = (c: Card, selected: boolean, weather?: Weather | null, away = false): string =>
-  `<button type="button" data-card="${c.id}" aria-pressed="${selected}"${isDisabled(c, weather) || away ? ` class="${away ? 'away' : 'disabled'}"` : ''}>${svg(cardArt(c, weather))}<span>${
+/** A card in the hand, with its name. */
+export const handCard = (c: Card, selected: boolean, weather?: Weather | null): string =>
+  `<button type="button" data-card="${c.id}" aria-pressed="${selected}"${isDisabled(c, weather) ? ' class="disabled"' : ''}>${svg(cardArt(c, weather))}<span>${
     c.type === 'tree' ? `${c.team === 'native' ? 'Nativo' : 'Exótico'}<span class="sr-only"> de ${c.value}</span>` : `${CARD_NAME[c.type]} ${boost(c, weather)}`.trim()}</span></button>`;
