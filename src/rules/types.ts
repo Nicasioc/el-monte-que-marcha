@@ -60,7 +60,7 @@ export type Game = {
   rng: number;
 };
 
-/** The variants. They cannot be combined. */
+/** The variants. With both, Winter only comes as the surprise ending. */
 export type GameOptions = { winter?: boolean; weather?: boolean };
 
 export type Move =

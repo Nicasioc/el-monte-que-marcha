@@ -22,7 +22,7 @@ const pick = (v: PlayerView, n: number): Move => {
   return options[n % options.length]!;
 };
 
-const ENDINGS: Record<string, GameOptions> = { normal: {}, winter: { winter: true }, weather: { weather: true } };
+const ENDINGS: Record<string, GameOptions> = { normal: {}, winter: { winter: true }, weather: { weather: true }, both: { winter: true, weather: true } };
 
 for (const [ending, options] of Object.entries(ENDINGS)) {
   test(`a session plays whole games without showing any secret (${ending})`, async () => {

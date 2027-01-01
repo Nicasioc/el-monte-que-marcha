@@ -34,18 +34,18 @@ const WEATHER: Record<Weather, [name: string, effect: string]> = {
 };
 
 // ---------- What this phone remembers ----------
-const MODES = {
-  normal: ['Ninguna', 'Las reglas de siempre.'],
+const VARIANTS = {
   winter: ['Final sorpresa', 'El Invierno llega sin aviso en los últimos turnos y termina la partida.'],
   weather: ['Mazo de clima', `Cada ${CONFIG.weather.turns} turnos cambia el clima, que altera las cartas.`],
 } as const;
-type Mode = keyof typeof MODES;
-type Settings = { count: 2 | 4; names: string[]; hideHands: boolean; mode?: Mode };
+type Variant = keyof typeof VARIANTS;
+type Settings = { count: 2 | 4; names: string[]; hideHands: boolean } & Partial<Record<Variant, boolean>>;
 const settingsSlot = slot<Settings>('settings');
 const settings = ((): Settings => {
   const s = settingsSlot.load();
-  // An earlier version may have saved a variant that no longer exists.
-  if (s?.mode && !(s.mode in MODES)) delete s.mode;
+  // Earlier versions saved a single variant.
+  const { mode } = (s ?? {}) as { mode?: string };
+  if (s && (mode === 'winter' || mode === 'weather')) s[mode] = true;
   return s?.names?.length === 4 ? s : { count: 4, names: ['', '', '', ''], hideHands: true };
 })();
 
@@ -164,9 +164,14 @@ function squareOf(selector: string): Rect | null {
   return { left: r.left + (r.width - size) / 2, top: r.top + (r.height - size) / 2, size };
 }
 
+function describeVariants(): string {
+  const chosen = (Object.keys(VARIANTS) as Variant[]).filter((k) => settings[k]);
+  return chosen.map((k) => VARIANTS[k][1]).join(' ') || 'Ninguna: las reglas de siempre. Podés sumar una o las dos.';
+}
+
 function start() {
   const names = settings.names.slice(0, settings.count).map((n, i) => n.trim() || `Jugador ${i + 1}`);
-  enter(startLocal(names, settings.mode && settings.mode !== 'normal' ? { [settings.mode]: true } : {}));
+  enter(startLocal(names, { winter: !!settings.winter, weather: !!settings.weather }));
   board.recenter(false);
 }
 
@@ -285,16 +290,16 @@ function header(v: PlayerView, trees: Tree[]): string {
       <p class="exotic"><b>${forests.exotic.points}</b><span>Exóticas</span></p>
       <p class="deck">${svg(cardBack)}<span>${v.cardsInDeck}<span class="sr-only"> cartas en el mazo</span></span></p>
       <button class="help" type="button" aria-label="Reglas y opciones">?</button>
-    </div>${v.weather ? weatherBar(v.weather, movesLeft(v)) : ''}`;
+    </div>${v.weather ? weatherBar(v, v.weather) : ''}`;
 }
 
-function weatherBar({ card: c, cardsInDeck, turnsLeft }: NonNullable<PlayerView['weather']>, left: number): string {
+function weatherBar(v: PlayerView, { card: c, cardsInDeck, turnsLeft }: NonNullable<PlayerView['weather']>): string {
   const [name, effect] = c ? WEATHER[c] : ['Sin clima', 'Todavía no salió ninguno.'];
   const turns = turnsLeft === 1 ? 'Cambia después de este turno' : `Cambia en ${turnsLeft} turnos`;
-  // The next weather may be Winter.
+  // The next weather may be Winter, unless it comes as the surprise ending.
   const { common, winter } = CONFIG.weather;
-  const mayArrive = common.length + 2 - cardsInDeck + 1 >= winter[0];
-  const when = c === 'winter' || left === 0 ? '' : left <= turnsLeft ? 'Queda hasta el final.' : `${turns}${mayArrive ? ' y puede llegar el Invierno' : ''}.`;
+  const mayArrive = !v.winter && common.length + 2 - cardsInDeck + 1 >= winter[0];
+  const when = v.phase === 'end' ? '' : movesLeft(v) <= turnsLeft ? 'Queda hasta el final.' : `${turns}${mayArrive ? ' y puede llegar el Invierno' : ''}.`;
   return `<div class="weather">${svg(c ? weatherArt(c) : cardBack)}<p><b>${name}.</b> ${effect} <span>${when}</span></p></div>`;
 }
 
@@ -439,8 +444,8 @@ function drawHome() {
       <fieldset class="names"><legend>Nombres, en orden de mesa</legend>${settings.names.map((n, i) =>
         `<input id="name-${i}" maxlength="12" autocomplete="off" aria-label="Jugador ${i + 1}" placeholder="Jugador ${i + 1}" value="${html(n)}"${i >= settings.count ? ' hidden' : ''}>`).join('')}</fieldset>
       <label class="hide-hands"><input type="checkbox" id="hide-hands"${settings.hideHands ? ' checked' : ''}><span>Tapar las cartas entre turnos, para pasarse el teléfono</span></label>
-      <fieldset class="modes"><legend>Variante a prueba</legend>${Object.entries(MODES).map(([mode, [name]]) =>
-        `<label><input type="radio" name="mode" id="mode-${mode}" value="${mode}"${mode === (settings.mode ?? 'normal') ? ' checked' : ''}><span>${name}</span></label>`).join('')}<p role="status">${MODES[settings.mode ?? 'normal'][1]}</p></fieldset>
+      <fieldset class="modes"><legend>Variantes a prueba</legend>${Object.entries(VARIANTS).map(([variant, [name]]) =>
+        `<label><input type="checkbox" name="variant" id="variant-${variant}" value="${variant}"${settings[variant as Variant] ? ' checked' : ''}><span>${name}</span></label>`).join('')}<p role="status">${describeVariants()}</p></fieldset>
       <div class="buttons"><button class="primary">Empezar</button><button class="soft help" type="button">Cómo se juega</button></div>
     </form></main>`;
 }
@@ -452,9 +457,9 @@ app.addEventListener('input', (e) => {
     app.querySelectorAll<HTMLInputElement>('.names input').forEach((n, i) => { n.hidden = i >= settings.count; });
   } else if (t.id === 'hide-hands') {
     settings.hideHands = t.checked;
-  } else if (t.name === 'mode') {
-    settings.mode = t.value as Mode;
-    app.querySelector('.modes p')!.textContent = MODES[settings.mode][1];
+  } else if (t.name === 'variant') {
+    settings[t.value as Variant] = t.checked;
+    app.querySelector('.modes p')!.textContent = describeVariants();
   } else if (t.id.startsWith('name-')) {
     settings.names[Number(t.id.slice('name-'.length))] = t.value;
   }

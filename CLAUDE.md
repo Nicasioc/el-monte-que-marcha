@@ -9,7 +9,7 @@ npm run dev         # play it locally
 npm test            # rules tests
 npm run typecheck
 npm run build       # static page in dist/
-npm run simulate    # automatic games to check the balance: [games] [winter|weather]
+npm run simulate    # automatic games to check the balance: [games] [winter] [weather]
 npm run screenshots # the card gallery on a phone and on a computer, in screenshots/
 ```
 
@@ -49,7 +49,8 @@ npm run screenshots # the card gallery on a phone and on a computer, in screensh
 - Equal points and equal trees is a tie.
 - A saved game outlives the version that wrote it. If the shape of `Game` changes, keep old saves readable;
   `resumeLocal` drops the ones that are not.
-- **Variants** are off by default and cannot be combined; they are the options of `createGame`.
+- **Variants** are off by default and can be combined; they are the options of `createGame`. With both, Winter is left out of the
+  weather deck and only comes as the surprise ending.
   - `winter`: the game ends after one of the last 6 moves, never the very last. The screen only knows that it may happen.
   - `weather`: 8 cards, one every 3 turns. Frost comes among the first 3 and Winter in place 6, 7 or 8; a game is too short
     to reach the last one. Frost acts once: the trees in each hand go back into that player's deck, which is shuffled,

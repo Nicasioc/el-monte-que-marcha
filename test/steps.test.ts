@@ -5,7 +5,7 @@ import type { GameOptions } from '../src/rules/index.ts';
 import { startLocal } from '../src/session/local.ts';
 import { stepsBetween } from '../src/web/steps.ts';
 
-const VARIANTS: GameOptions[] = [{}, { winter: true }, { weather: true }];
+const VARIANTS: GameOptions[] = [{}, { winter: true }, { weather: true }, { winter: true, weather: true }];
 
 test('every move is told one thing at a time, in order, and ends in the real view', async () => {
   const kinds = new Set<string>();

@@ -5,6 +5,7 @@ import {
   InvalidMove, freeSpots, forests, viewFor,
 } from '../src/rules/index.ts';
 import type { Tree, Card, Weather, Team, Game } from '../src/rules/index.ts';
+import { CONFIG } from '../src/rules/config.ts';
 
 let n = 0;
 const tree = (team: Team, value: number, x: number, y: number, extra: Partial<Tree> = {}): Tree => ({
@@ -235,7 +236,20 @@ test('with the weather deck turns always alternate and the game never ends too e
     assert.ok(endedByWinter > 50);
   }
   assert.deepEqual([[...frostSpots].sort(), [...winterSpots].sort()], [[1, 2, 3], [6, 7, 8]]);
-  assert.throws(() => createGame(['a', 'b'], 1, { weather: true, winter: true }), InvalidMove);
+});
+
+test('with both variants Winter only comes as the surprise ending', () => {
+  const lengths = new Set<number>();
+  for (let s = 0; s < 400; s++) {
+    let p = createGame(s % 2 ? ['a', 'b'] : ['a', 'b', 'c', 'd'], s, { winter: true, weather: true });
+    assert.deepEqual([...p.weather!.deck].sort(), [...CONFIG.weather.common, 'frost'].sort());
+    let moves = 0;
+    for (; p.phase !== 'end'; moves++) p = play(p, p.turn, legalMoves(p)[0]!);
+    lengths.add(moves);
+    assert.deepEqual(p.events.slice(-2), [{ type: 'winter' }, { type: 'end' }]);
+    assert.equal(p.events.filter((e) => e.type === 'weather').length, Math.floor((moves - 1) / 3));
+  }
+  assert.deepEqual([...lengths].sort(), [18, 19, 20, 21, 22, 23]);
 });
 
 test('you can only discard when nothing is playable', () => {

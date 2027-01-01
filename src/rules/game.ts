@@ -44,11 +44,11 @@ function deal(teams: Team[], rng: number): { shares: { hand: Card[]; deck: Card[
   return { shares, rng };
 }
 
-/** Frost comes early and the ending later, so the game is never too short. */
-function createWeatherDeck(rng: number): { deck: Weather[]; rng: number } {
+/** Frost comes early and the ending later, so the game is never too short. With the surprise ending, Winter is not here. */
+function createWeatherDeck(rng: number, withWinter: boolean): { deck: Weather[]; rng: number } {
   const order: Weather[] = [...CONFIG.weather.common];
   rng = shuffle(order, rng);
-  for (const card of ['frost', 'winter'] as const) {
+  for (const card of withWinter ? (['frost', 'winter'] as const) : (['frost'] as const)) {
     const [from, to] = CONFIG.weather[card];
     const r = nextRandom(rng);
     rng = r.state;
@@ -58,7 +58,6 @@ function createWeatherDeck(rng: number): { deck: Weather[]; rng: number } {
 }
 
 export function createGame(names: string[], seed: number, options: GameOptions = {}): Game {
-  if (options.winter && options.weather) throw new InvalidMove('Variants cannot be combined.');
   if (names.length !== 2 && names.length !== 4) {
     throw new InvalidMove('The game is for 2 or 4 players.');
   }
@@ -85,7 +84,7 @@ export function createGame(names: string[], seed: number, options: GameOptions =
     p.winterIn = cardsLeft(p) - 1 - Math.floor(r.value * CONFIG.winterMoves);
   }
   if (options.weather) {
-    const { deck: cards, rng: after } = createWeatherDeck(p.rng);
+    const { deck: cards, rng: after } = createWeatherDeck(p.rng, !options.winter);
     p.rng = after;
     p.weather = { deck: cards, card: null, turnsLeft: CONFIG.weather.turns };
   }
