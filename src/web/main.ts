@@ -44,8 +44,9 @@ const settingsSlot = slot<Settings>('settings');
 const settings = ((): Settings => {
   const s = settingsSlot.load();
   // Earlier versions saved a single variant.
-  const { mode } = (s ?? {}) as { mode?: string };
-  if (s && (mode === 'winter' || mode === 'weather')) s[mode] = true;
+  const old = (s ?? {}) as Settings & { mode?: string };
+  if (old.mode === 'winter' || old.mode === 'weather') old[old.mode] = true;
+  delete old.mode;
   return s?.names?.length === 4 ? s : { count: 4, names: ['', '', '', ''], hideHands: true };
 })();
 
