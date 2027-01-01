@@ -9,7 +9,7 @@ npm run dev         # play it locally
 npm test            # rules tests
 npm run typecheck
 npm run build       # static page in dist/
-npm run simulate    # automatic games to check the balance: [games] [ownTrees|winter|weather]
+npm run simulate    # automatic games to check the balance: [games] [winter|weather]
 npm run screenshots # the card gallery on a phone and on a computer, in screenshots/
 ```
 
@@ -29,8 +29,8 @@ npm run screenshots # the card gallery on a phone and on a computer, in screensh
 - `src/rules/config.ts`: every number that affects the balance.
 - `src/session`: what sits between the screen and a game. A `Session` gives the current view, takes moves and tells
   when something changes. `local.ts` runs the game on this phone and saves it; online play or bots go here too.
-- `src/web`: the board. It only knows a `Session` and its `PlayerView`, which leaves out other players' hands and teams
-  and the deck order. It never touches a `Game`: previews come from `boardAfter`, which works from the view.
+- `src/web`: the board. It only knows a `Session` and its `PlayerView`, which leaves out other players' hands,
+  the order of the decks and when Winter comes. It never touches a `Game`: previews come from `boardAfter`, which works from the view.
   `stage.ts` holds every animation and its timing: the board is drawn as it ends up and moving copies cover it meanwhile.
   `steps.ts` splits a change into the things to show one at a time.
 - `src/gallery`: a page with every card in every state at three sizes, for development only: `gallery.html` under
@@ -40,16 +40,17 @@ npm run screenshots # the card gallery on a phone and on a computer, in screensh
 
 ## Rules that are easy to get wrong
 
-- With 2 players there is one per team. Turns always alternate: nobody plays twice in a row.
-- If the opener has no trees, they swap their hand until they do.
+- Players only get trees of their team. Each one has a deck of their own, all with the same number of trees and actions, so
+  everyone gets the same number of turns and nobody plays twice in a row. Nothing may change how many cards someone has.
+- Teams are in plain sight and alternate around the table.
+- Starting hands always include trees, so the opener can plant.
 - Tokens travel with a transplanted tree and have no effect on a burnt one.
 - A player discards only when no card in hand can be played.
 - Equal points and equal trees is a tie.
 - A saved game outlives the version that wrote it. If the shape of `Game` changes, keep old saves readable;
   `resumeLocal` drops the ones that are not.
 - **Variants** are off by default and cannot be combined; they are the options of `createGame`.
-  - `ownTrees`: each player has a share of their own, which `createGame` stacks into the one deck in turn order. Anything
-    that draws out of turn or reshuffles would break it. Teams are visible and, with 4 players, sit alternated.
-  - `winter`: with 4 players, hands start with 2 cards instead of 3.
-  - `weather`: 8 cards. Frost comes among the first 3 and Winter in place 4, 5 or 6. Frost acts once, replacing the
-    trees in every hand; those the deck cannot replace are kept.
+  - `winter`: the game ends after one of the last 6 moves, never the very last. The screen only knows that it may happen.
+  - `weather`: 8 cards, one every 3 turns. Frost comes among the first 3 and Winter in place 6, 7 or 8; a game is too short
+    to reach the last one. Frost acts once: the trees in each hand go back into that player's deck, which is shuffled,
+    and they draw as many cards.

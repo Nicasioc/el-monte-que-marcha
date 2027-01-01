@@ -3,27 +3,25 @@
  * The board and the simulation read them from here. The art covers tree values 1 to 5.
  */
 export const CONFIG = {
-  startingCards: 3,
-  /** One tree of each value per copy, for each team. */
-  values: [1, 2, 3, 4, 5],
-  copies: 2,
+  /** The trees of each team, shared out among its players. */
+  values: [1, 2, 3, 3, 4, 5],
+  /** Shared out among all players, so there has to be a multiple of 4. */
   actions: { water: 3, pest: 3, transplant: 4, fire: 2 },
-  /** Winter is shuffled into the last cards of the deck; this is how many, Winter included. */
-  lastCardsWithWinter: 6,
-  /** Starting cards by player count in the surprise ending. Fewer with 4 players, to get more turns. */
-  startingCardsWithWinter: { 2: 3, 4: 2 } as Record<number, number>,
-  /** When each player has their own trees: the trees of each team, and how many are in every starting hand. */
-  ownTrees: { values: [1, 2, 3, 3, 4, 5], startingTrees: 2 },
+  /** Every starting hand has these. They always include a tree, so whoever opens can plant. */
+  startingHand: { trees: 2, actions: 1 },
+  /** In the surprise ending Winter comes after one of the last moves, never after the very last: how many there are. */
+  winterMoves: 6,
   weather: {
     common: ['sun', 'rain', 'drought', 'heat', 'wind', 'mud'] as const,
     /**
      * Turns each weather lasts. It is odd so that it does not always change after the same player: nobody is always
      * last, and the turn order stays untouched.
      */
-    turns: 5,
+    turns: 3,
     /** Where in the weather deck each one can come up, counting from 1. */
     frost: [1, 3] as const,
-    winter: [4, 6] as const,
+    /** A game has 24 moves, so in the last place it never comes up. */
+    winter: [6, 8] as const,
   },
   waterPoints: 1,
   pestPoints: 1,

@@ -22,7 +22,7 @@ const pick = (v: PlayerView, n: number): Move => {
   return options[n % options.length]!;
 };
 
-const ENDINGS: Record<string, GameOptions> = { normal: {}, ownTrees: { ownTrees: true }, winter: { winter: true }, weather: { weather: true } };
+const ENDINGS: Record<string, GameOptions> = { normal: {}, winter: { winter: true }, weather: { weather: true } };
 
 for (const [ending, options] of Object.entries(ENDINGS)) {
   test(`a session plays whole games without showing any secret (${ending})`, async () => {
@@ -39,16 +39,16 @@ for (const [ending, options] of Object.entries(ENDINGS)) {
           // The full game is only in the store: compare it with what the screen got.
           const game = store.load()!;
           assert.equal(v.me, game.turn);
-          assert.ok(!('deck' in v) && !('rng' in v) && !(v.weather && 'deck' in v.weather));
-          const hidden = [...game.deck, ...game.players.filter((_, i) => i !== v.me).flatMap((j) => j.hand)];
+          assert.ok(!('winterIn' in v) && !('rng' in v) && !(v.weather && 'deck' in v.weather));
+          const hidden = game.players.flatMap((j, i) => [...j.deck, ...(i === v.me ? [] : j.hand)]);
           const text = JSON.stringify(v);
           for (const c of hidden) assert.ok(!text.includes(`"id":"${c.id}"`), `${c.id} is visible`);
-          v.players.forEach((j, i) => assert.equal(j.team, i === v.me || options.ownTrees ? game.players[i]!.team : null));
+          v.players.forEach((j, i) => assert.equal(j.team, game.players[i]!.team));
           await session.play(pick(v, seed * 31 + step * 17));
         }
         const last = seen.at(-1)!;
         assert.equal(last.phase, 'end');
-        assert.ok(last.result && last.players.every((j) => j.team));
+        assert.ok(last.result);
       }
     }
   });
@@ -70,10 +70,8 @@ for (const [ending, options] of Object.entries(ENDINGS)) {
   });
 }
 
-test('before the first move, the news is what happened in the deal', () => {
-  const swapped = Array.from({ length: 500 }, (_, s) => createGame(names(2), s)).find((p) => p.events.length > 0)!;
-  assert.ok(swapped.events.every((e) => e.type === 'hand-swap'));
-  assert.deepEqual(lastMoveEvents(swapped.events), swapped.events);
+test('before the first move there is no news', () => {
+  assert.deepEqual(createGame(names(2), 1).events, []);
   assert.deepEqual(lastMoveEvents([]), []);
 });
 
@@ -126,7 +124,9 @@ test('a saved game that cannot be read is ignored', () => {
   const broken: unknown[] = [
     null, 7, 'x', [], {}, { ...good, players: undefined }, { ...good, turn: 9 }, { ...good, events: undefined },
     { ...good, phase: 'jugar' }, { ...good, phase: 'end' }, { ...good, board: [{ x: 0, y: 0 }] },
-    { ...good, deck: [{ id: 'flood-1', type: 'flood' }] }, { ...good, weather: { ...good.weather, card: 'hail' } },
+    { ...good, players: good.players.map((j) => ({ ...j, deck: [{ id: 'flood-1', type: 'flood' }] })) },
+    // From before each player had a deck.
+    { ...good, deck: [], winter: false, players: good.players.map(({ name, team, hand }) => ({ name, team, hand })) }, { ...good, weather: { ...good.weather, card: 'hail' } },
   ];
   assert.ok(resumeLocal(memory(JSON.stringify(good))));
   for (const game of broken) assert.equal(resumeLocal(memory(JSON.stringify(game))), null, JSON.stringify(game)?.slice(0, 80));

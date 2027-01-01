@@ -12,40 +12,47 @@ const tree = (team: Team, value: number, x: number, y: number, extra: Partial<Tr
 });
 const actionCard = (type: 'water' | 'pest' | 'transplant' | 'fire'): Card => ({ id: `${type}-t${n++}`, type });
 
-/** Hand-made 2-player game; player 0 is in turn. The last card of the deck is the top one. */
+/** Hand-made 2-player game; player 0 is in turn. `deck` belongs to player 1, who draws next: its last card is the top one. */
 function setUp(board: Tree[], hand0: Card[], deck: Card[] = [], hand1: Card[] = [actionCard('water')]): Game {
   return {
-    phase: 'play', turn: 0, winter: false, weather: null, deck, board, events: [], result: null, rng: 1,
+    phase: 'play', turn: 0, winterIn: null, weather: null, board, events: [], result: null, rng: 1,
     players: [
-      { name: 'Ana', team: 'native', hand: hand0 },
-      { name: 'Beto', team: 'exotic', hand: hand1 },
+      { name: 'Ana', team: 'native', hand: hand0, deck: [] },
+      { name: 'Beto', team: 'exotic', hand: hand1, deck },
     ],
   };
 }
 
-test('the deck has the 32 cards of the rulebook', () => {
+test('there are 24 cards: 6 trees for each team and 12 actions', () => {
   const deck = createDeck();
-  const countCards = (f: (c: Card) => boolean) => deck.filter(f).length;
-  assert.equal(deck.length, 32);
-  assert.equal(new Set(deck.map((c) => c.id)).size, 32);
-  assert.equal(countCards((c) => c.type === 'tree' && c.team === 'native'), 10);
-  assert.equal(countCards((c) => c.type === 'tree' && c.team === 'exotic'), 10);
-  assert.equal(countCards((c) => c.type === 'water'), 3);
-  assert.equal(countCards((c) => c.type === 'pest'), 3);
-  assert.equal(countCards((c) => c.type === 'transplant'), 4);
-  assert.equal(countCards((c) => c.type === 'fire'), 2);
+  assert.equal(new Set(deck.map((c) => c.id)).size, 24);
+  for (const team of ['native', 'exotic']) {
+    assert.deepEqual(deck.flatMap((c) => (c.type === 'tree' && c.team === team ? [c.value] : [])), [1, 2, 3, 3, 4, 5]);
+  }
+  const actions = ['water', 'pest', 'transplant', 'fire'].map((type) => deck.filter((c) => c.type === type).length);
+  assert.deepEqual(actions, [3, 3, 4, 2]);
 });
 
-test('deal: even teams, and the opener can plant', () => {
+test('deal: everyone gets only trees of their team, in equal shares, and teams alternate', () => {
+  const openers = new Set<string>();
   for (const count of [2, 4]) {
     for (let seed = 0; seed < 500; seed++) {
       const p = createGame(Array.from({ length: count }, (_, i) => `J${i}`), seed);
-      assert.equal(p.players.filter((j) => j.team === 'native').length, count / 2);
-      p.players.forEach((j, i) => assert.equal(j.hand.length, i === p.turn ? 4 : 3));
-      assert.ok(p.players[p.turn]!.hand.some((c) => c.type === 'tree'));
+      p.players.forEach((j, i) => {
+        assert.notEqual(j.team, p.players[(i + 1) % count]!.team);
+        assert.equal(j.hand.length, i === p.turn ? 4 : 3);
+        assert.ok(j.hand.filter((c) => c.type === 'tree').length >= 2);
+        const all = [...j.hand, ...j.deck];
+        assert.equal(all.length, 24 / count);
+        assert.equal(all.filter((c) => c.type === 'tree' && c.team === j.team).length, 12 / count);
+        assert.equal(all.filter((c) => c.type !== 'tree').length, 12 / count);
+      });
+      assert.equal(new Set(p.players.flatMap((j) => [...j.hand, ...j.deck]).map((c) => c.id)).size, 24);
       assert.ok(legalMoves(p).every((j) => j.type === 'tree'));
+      openers.add(`${count}${p.turn}${p.players[p.turn]!.team}`);
     }
   }
+  assert.equal(openers.size, 2 * 2 + 4 * 2, 'any seat and team can open');
 });
 
 test('the game is only for 2 or 4 players', () => {
@@ -116,22 +123,22 @@ test('fire is kept in hand and never burns the same tree twice', () => {
   assert.deepEqual(legalMoves(burnt), [{ type: 'discard', card: fireCard.id }]);
 });
 
-test('Winter sits among the last 6 cards and ends the game when drawn', () => {
-  const spots = new Set<number>();
+test('in the surprise ending Winter comes after one of the last 6 moves, never after the last', () => {
+  const lengths = new Set<number>();
   for (let s = 0; s < 600; s++) {
-    // 4 players start with 2 cards; 2 players, with 3.
-    const [names, hand] = s % 2 ? [['a', 'b'], 3] : [['a', 'b', 'c', 'd'], 2];
-    let p = createGame(names, s, { winter: true });
-    p.players.forEach((j, i) => assert.equal(j.hand.length, i === p.turn ? hand + 1 : hand));
-    assert.equal(p.deck.length, 32 - names.length * hand);
-    spots.add(p.deck.findIndex((c) => c.type === 'winter'));
-    while (p.phase !== 'end') p = play(p, p.turn, legalMoves(p)[0]!);
-    assert.deepEqual(p.events.slice(-2).map((e) => e.type), ['winter', 'end']);
+    let p = createGame(s % 2 ? ['a', 'b'] : ['a', 'b', 'c', 'd'], s, { winter: true });
+    let moves = 0;
+    for (; p.phase !== 'end'; moves++) {
+      const v = viewFor(p, p.turn);
+      assert.ok(v.winter && !('winterIn' in v), 'when it comes is secret');
+      p = play(p, p.turn, legalMoves(p)[0]!);
+    }
+    lengths.add(moves);
+    assert.deepEqual(p.events.slice(-2), [{ type: 'winter' }, { type: 'end' }]);
     assert.ok(p.result);
-    assert.ok(p.players.every((j) => j.hand.length === hand), 'nobody plays what they have left');
   }
-  assert.deepEqual([...spots].sort(), [0, 1, 2, 3, 4, 5]);
-  assert.ok(!createGame(['a', 'b'], 1).deck.some((c) => c.type === 'winter'));
+  assert.deepEqual([...lengths].sort(), [18, 19, 20, 21, 22, 23]);
+  assert.equal(viewFor(createGame(['a', 'b'], 1), 0).winter, false);
 });
 
 const withWeather = (p: Game, card: Weather | null, deck: Weather[] = ['sun'], turnsLeft = 2): Game =>
@@ -168,25 +175,31 @@ test('mud blocks transplants, and with no other card you discard', () => {
   assert.deepEqual(legalMoves(p), [{ type: 'discard', card: t.id }]);
 });
 
-test('frost swaps the trees in hand for as many cards', () => {
+test('frost mixes the trees in hand with the deck and nobody loses cards', () => {
   const r = actionCard('water');
-  const [looseTree, pest] = [tree('native', 1, 0, 0).card, actionCard('pest')];
+  const [looseTree, pest] = [tree('exotic', 1, 0, 0).card, actionCard('pest')];
   const deck = Array.from({ length: 6 }, () => actionCard('transplant'));
-  const p = withWeather(setUp([tree('native', 1, 0, 0)], [r], deck, [looseTree, pest]), 'sun', ['winter', 'frost'], 1);
-  const q = play(p, 0, { type: 'water', card: r.id, tree: p.board[0]!.card.id });
-  assert.equal(q.weather!.card, 'frost');
-  assert.equal(q.turn, 1);
-  // Beto keeps the pest, replaces the tree and draws the card for their turn.
-  assert.deepEqual(q.players[1]!.hand.map((c) => c.type), ['pest', 'transplant', 'transplant']);
-  assert.equal(q.deck.length, 4);
+  const changed = new Set<boolean>();
+  for (let rng = 0; rng < 30; rng++) {
+    const p = withWeather(setUp([tree('native', 1, 0, 0)], [r], deck, [looseTree, pest]), 'sun', ['winter', 'frost'], 1);
+    const q = play({ ...p, rng }, 0, { type: 'water', card: r.id, tree: p.board[0]!.card.id });
+    assert.equal(q.weather!.card, 'frost');
+    assert.equal(q.turn, 1);
+    const beto = q.players[1]!;
+    assert.ok(beto.hand.some((c) => c.id === pest.id), 'actions stay in hand');
+    assert.deepEqual([beto.hand.length, beto.deck.length], [3, 5], 'one card for the tree and one for the turn');
+    assert.deepEqual([...beto.hand, ...beto.deck].map((c) => c.id).sort(), [looseTree, pest, ...deck].map((c) => c.id).sort());
+    changed.add(!beto.hand.some((c) => c.id === looseTree.id));
+  }
+  assert.ok(changed.has(true));
 });
 
-test('if the deck runs short, frost leaves the trees it cannot replace', () => {
+test('frost with an empty deck leaves the hands as they were', () => {
   const r = actionCard('water');
-  const trees = [tree('native', 1, 0, 0).card, tree('native', 2, 0, 0).card];
-  const p = withWeather(setUp([tree('native', 1, 0, 0)], [r], [actionCard('pest')], trees), 'sun', ['winter', 'frost'], 1);
+  const trees = [tree('exotic', 1, 0, 0).card, tree('exotic', 2, 0, 0).card];
+  const p = withWeather(setUp([tree('native', 1, 0, 0)], [r], [], trees), 'sun', ['winter', 'frost'], 1);
   const q = play(p, 0, { type: 'water', card: r.id, tree: p.board[0]!.card.id });
-  assert.deepEqual(q.players[1]!.hand.map((c) => c.type), ['tree', 'pest']);
+  assert.deepEqual(q.players[1]!.hand.map((c) => c.id).sort(), trees.map((c) => c.id).sort());
 });
 
 test('with the weather deck turns always alternate and the game never ends too early', () => {
@@ -206,7 +219,7 @@ test('with the weather deck turns always alternate and the game never ends too e
         assert.ok(step < 40, 'the game does not end');
         turns.push(p.turn);
         const turnsLeftNow = viewFor(p, p.turn).weather!.turnsLeft;
-        assert.ok(turnsLeftNow >= 1 && turnsLeftNow <= 5);
+        assert.ok(turnsLeftNow >= 1 && turnsLeftNow <= 3);
         const o = legalMoves(p);
         p = play(p, p.turn, o[(s * 31 + step * 17) % o.length]!);
       }
@@ -214,49 +227,15 @@ test('with the weather deck turns always alternate and the game never ends too e
       const weathers = p.events.flatMap((e) => (e.type === 'weather' ? [e.weather] : []));
       if (weathers.at(-1) === 'winter') {
         endedByWinter++;
-        assert.ok(weathers.length >= 4);
+        assert.ok(weathers.length >= 6);
       }
-      assert.ok(turns.length >= 20, `${turns.length} moves`);
+      assert.ok(turns.length >= 18, `${turns.length} moves`);
       assert.ok(p.result);
     }
     assert.ok(endedByWinter > 50);
   }
-  assert.deepEqual([[...frostSpots].sort(), [...winterSpots].sort()], [[1, 2, 3], [4, 5, 6]]);
+  assert.deepEqual([[...frostSpots].sort(), [...winterSpots].sort()], [[1, 2, 3], [6, 7, 8]]);
   assert.throws(() => createGame(['a', 'b'], 1, { weather: true, winter: true }), InvalidMove);
-  assert.throws(() => createGame(['a', 'b'], 1, { weather: true, ownTrees: true }), InvalidMove);
-});
-
-test('with own trees, everyone gets only trees of their team, in equal shares', () => {
-  for (const count of [2, 4]) {
-    for (let s = 0; s < 300; s++) {
-      let p = createGame(Array.from({ length: count }, (_, i) => `J${i}`), s, { ownTrees: true });
-      const teams = p.players.map((j) => j.team);
-      assert.ok(teams.every((team, i) => team !== teams[(i + 1) % count]), 'the two teams alternate');
-      assert.deepEqual(viewFor(p, 0).players.map((j) => j.team), teams, 'teams are known');
-      assert.equal(p.deck.length + p.players.flatMap((j) => j.hand).length, 24);
-      p.players.forEach((j, i) => {
-        assert.equal(j.hand.length, i === p.turn ? 4 : 3);
-        assert.ok(j.hand.filter((c) => c.type === 'tree').length >= 2);
-      });
-      const planted = teams.map(() => 0);
-      const turns = teams.map(() => 0);
-      for (let step = 0; p.phase !== 'end'; step++) {
-        for (const j of p.players) assert.ok(j.hand.every((c) => c.type !== 'tree' || c.team === j.team));
-        turns[p.turn]!++;
-        const o = legalMoves(p);
-        const move = o[(s * 31 + step * 17) % o.length]!;
-        if (move.type === 'tree') planted[p.turn]!++;
-        p = play(p, p.turn, move);
-      }
-      assert.deepEqual(turns, teams.map(() => 24 / count));
-      assert.deepEqual(planted, teams.map(() => 12 / count));
-      for (const team of ['native', 'exotic'] as const) {
-        const values = p.board.filter((a) => a.card.team === team).map((a) => a.card.value);
-        assert.deepEqual(values.sort(), [1, 2, 3, 3, 4, 5]);
-      }
-      assert.ok(!p.events.some((e) => e.type === 'hand-swap'));
-    }
-  }
 });
 
 test('you can only discard when nothing is playable', () => {
@@ -287,14 +266,14 @@ test('on equal points the forest with more trees wins; otherwise it is a tie', (
   assert.equal(computeResult([tree('native', 3, 0, 0), tree('native', 1, 1, 0), ...two]).winner, 'tie');
 });
 
-test('the view does not leak hands, other teams, the deck or the rng', () => {
+test('the view does not leak hands, decks or the rng', () => {
   const p = createGame(['a', 'b', 'c', 'd'], 7);
   const v = viewFor(p, 0);
   const text = JSON.stringify(v);
   for (const j of p.players.slice(1)) for (const c of j.hand) assert.ok(!text.includes(c.id));
-  for (const c of p.deck) assert.ok(!text.includes(c.id));
-  assert.deepEqual(v.players.map((j) => j.team), [p.players[0]!.team, null, null, null]);
-  assert.ok(!('rng' in v) && !('deck' in v));
+  for (const c of p.players.flatMap((j) => j.deck)) assert.ok(!text.includes(c.id));
+  assert.deepEqual(v.players.map((j) => j.team), p.players.map((j) => j.team));
+  assert.ok(!('rng' in v) && v.players.every((j) => !('deck' in j)));
 });
 
 test('500 random games with 2 and 4 players end with every card played', () => {
@@ -307,12 +286,11 @@ test('500 random games with 2 and 4 players end with every card played', () => {
         assert.ok(options.length > 0);
         p = play(p, p.turn, options[(s * 31 + step * 17) % options.length]!);
       }
-      const moves = p.events.filter((e) => !['end', 'hand-swap'].includes(e.type));
-      assert.equal(moves.length, 32);
-      assert.equal(p.board.length, 20);
-      assert.equal(new Set(p.board.map((a) => `${a.x},${a.y}`)).size, 20);
+      const moves = p.events.filter((e) => e.type !== 'end');
+      assert.equal(moves.length, 24);
+      assert.equal(p.board.length, 12);
+      assert.equal(new Set(p.board.map((a) => `${a.x},${a.y}`)).size, 12);
       assert.ok(p.result);
-      assert.ok(viewFor(p, 0).players.every((j) => j.team));
     }
   }
 });

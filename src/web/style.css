@@ -137,7 +137,7 @@ legend { padding: 0 0 6px; font-weight: 600; }
 .count span { display: grid; place-items: center; width: 64px; height: 48px; border-radius: 8px; background: var(--raised); font-size: 22px; cursor: pointer; }
 .count :checked + span { background: #fff; color: var(--ink); }
 .count :focus-visible + span { outline: 3px solid #fff; outline-offset: 2px; }
-.modes { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.modes { display: grid; grid-template-columns: 2fr 3fr 3fr; gap: 8px; }
 .modes p { grid-column: 1 / -1; min-height: 2.9em; font-size: 14px; }
 .modes label { position: relative; }
 .modes input { position: absolute; opacity: 0; }

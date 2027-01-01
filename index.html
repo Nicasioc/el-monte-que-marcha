@@ -12,7 +12,8 @@
 <dialog id="rules" aria-labelledby="rules-title">
   <h2 id="rules-title">Cómo se juega</h2>
   <p>Ganás si tu equipo arma el monte más fuerte. Un monte es un grupo de árboles del mismo equipo que se tocan por los lados, no en diagonal. Solo cuenta el mejor de cada equipo.</p>
-  <p>En tu turno levantás una carta y jugás una. En la mano te tocan árboles de los dos equipos: a los ajenos conviene ubicarlos donde no sumen.</p>
+  <p>Cada uno tiene su mazo, con árboles de su equipo y acciones, y se sabe de qué equipo es cada uno. Cada equipo tiene 6 árboles: 1, 2, 3, 3, 4 y 5. En tu turno levantás una carta y jugás una.</p>
+  <p>Los árboles se plantan al lado de otro, no en diagonal. De a 4, los compañeros se sientan enfrentados.</p>
   <ul>
     <li><b>Riego:</b> un árbol gana 1 punto.</li>
     <li><b>Plaga:</b> un árbol pierde 1 punto.</li>
@@ -20,10 +21,9 @@
     <li><b>Incendio:</b> quema el árbol que elijas. Queda en su lugar, pero vale 0 y ya no une el monte: sirve para partirlo.</li>
   </ul>
   <p>Termina cuando se jugaron todas las cartas. Si hay empate en puntos, gana el monte con más árboles.</p>
-  <p>Hay tres variantes a prueba. Se elige una al empezar y no se combinan.</p>
-  <p><b>Árboles propios (a prueba):</b> te tocan solo árboles de tu equipo y todos saben de qué equipo es cada uno. Cada equipo tiene 6 árboles (1, 2, 3, 3, 4 y 5) y las acciones se reparten parejo. De a 2 juega cada uno 12 turnos; de a 4, 6, y los compañeros se sientan enfrentados.</p>
-  <p><b>Final sorpresa (a prueba):</b> si lo activás al empezar, la carta Invierno va mezclada entre las últimas 6 del mazo. Cuando alguien la levanta, la partida termina en ese momento. De a 4 se arranca con 2 cartas en la mano, en vez de 3.</p>
-  <p><b>Mazo de clima (a prueba):</b> cada 5 turnos se da vuelta un clima, que vale para todos hasta el siguiente.</p>
+  <p>Hay dos variantes a prueba. Se elige una al empezar y no se combinan.</p>
+  <p><b>Final sorpresa (a prueba):</b> el Invierno llega sin aviso después de alguna de las últimas jugadas y termina la partida en ese momento. Siempre queda al menos una carta sin jugar, y como mucho 6 entre todos.</p>
+  <p><b>Mazo de clima (a prueba):</b> cada 3 turnos se da vuelta un clima, que vale para todos hasta el siguiente.</p>
   <ul>
     <li><b>Sol:</b> no cambia nada.</li>
     <li><b>Lluvia:</b> el riego suma 2.</li>
@@ -31,8 +31,8 @@
     <li><b>Calor:</b> la plaga resta 2.</li>
     <li><b>Viento:</b> el incendio quema también un árbol vecino, a elección de quien lo juega.</li>
     <li><b>Barro:</b> no se puede trasplantar.</li>
-    <li><b>Helada:</b> una sola vez, al salir, todos descartan los árboles de la mano y levantan la misma cantidad de cartas. Si el mazo no alcanza, conservan los que falten. Sale entre los primeros 3 climas.</li>
-    <li><b>Invierno:</b> termina la partida. Puede ser el cuarto, el quinto o el sexto clima. Si antes se acaban las cartas, termina como siempre.</li>
+    <li><b>Helada:</b> una sola vez, al salir, cada uno mezcla los árboles de su mano con su mazo y levanta la misma cantidad de cartas. Sale entre los primeros 3 climas.</li>
+    <li><b>Invierno:</b> termina la partida. Puede ser el sexto o el séptimo clima. Si antes se acaban las cartas, termina como siempre.</li>
   </ul>
   <form method="dialog"><button class="primary">Volver</button><button id="quit" class="soft" type="button">Terminar esta partida</button></form>
   <div id="quit-question" role="group" aria-labelledby="quit-text" hidden>
