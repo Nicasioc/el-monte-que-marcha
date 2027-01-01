@@ -10,12 +10,14 @@
     "build": "vite build",
     "test": "node --test 'test/*.test.ts'",
     "typecheck": "tsc --noEmit",
-    "simulate": "node scripts/simulate.ts"
+    "simulate": "node scripts/simulate.ts",
+    "screenshots": "node scripts/screenshots.ts"
   },
   "devDependencies": {
     "@fontsource/archivo": "^6.0.2",
     "@fontsource/baloo-2": "^6.0.2",
     "@types/node": "^26.6.12",
+    "playwright-core": "1.63.0",
     "typescript": "^7.1.2",
     "vite": "^8.4.6"
   }
