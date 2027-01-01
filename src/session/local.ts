@@ -65,8 +65,7 @@ function replaceRetired(game: Game): void {
 function isReadable(game: Game): boolean {
   try {
     const known = new Map(createDeck().map((c) => [c.id, c]));
-    const { duel } = game;
-    const cards = [...(duel ? [...duel.row, ...duel.deck] : []), ...game.players.flatMap((j) => [...j.hand, ...j.deck]), ...game.board.map((a) => a.card)];
+    const cards = [...game.players.flatMap((j) => [...j.hand, ...j.deck]), ...game.board.map((a) => a.card)];
     const isKnown = (c: Card) => {
       const same = known.get(c.id);
       return same?.type === c.type && (c.type !== 'tree' || (same.type === 'tree' && same.team === c.team && same.value === c.value));
@@ -78,7 +77,7 @@ function isReadable(game: Game): boolean {
     viewFor(game, game.turn);
     return Array.isArray(game.events)
       && cards.every(isKnown)
-      && (!duel || (duel.playsLeft > 0 && duel.actionsLeft.reduce((a, b) => a + b) === duel.row.length + duel.deck.length))
+      && (game.playsLeft === undefined || game.playsLeft > 0)
       && [...deck, ...(card ? [card] : [])].every((w) => weathers.includes(w))
       && Number.isFinite(forests.native.points + forests.exotic.points)
       && (game.phase === 'play' || (game.phase === 'end' && !!game.result));

@@ -7,7 +7,8 @@ strongest forest, and burns the other team's. The game is in Spanish.
 
 ## How to play
 
-Each player belongs to a team, natives or exotics, and plays two kinds of cards: trees of that team and actions.
+Each player belongs to a team, natives or exotics, and has a deck with trees of that team and actions. Teammates face
+each other. On your turn you draw a card and play one, or two and two when there are 2 players:
 
 - **Tree** (worth 1 to 5): goes next to any tree on the table, not diagonally.
 - **Water:** a tree gains 2 points.
@@ -15,20 +16,17 @@ Each player belongs to a team, natives or exotics, and plays two kinds of cards:
 - **Transplant:** swaps two neighbouring trees.
 - **Fire:** burns a tree. It stays in place, but it is worth 0 and no longer connects the forest.
 
-**With 4 players**, each one has a deck of their own. On your turn you draw a card and play one. Teammates face each other.
-
-**With 2 players**, you hold your 6 trees from the start, and there are 3 actions face up on the table for both. When
-someone uses one, another takes its place. Each player uses 6 in the whole game. The opener plays one card, and from then
-on every turn has two.
+With 2 players, the opener plays a single card in the first turn and in the last one, and starts with 4 cards. The other
+player starts with 6. Both play 12 in the whole game.
 
 A forest is a group of trees of the same team that touch side to side. When all the cards have been played, each team
 counts its best forest, and the one with the most points wins. If they are equal, the one with more trees wins.
 
 ### Weather deck
 
-An optional variant: the weather changes every 3 turns, or every 2 with 2 players. Some weathers alter the cards while
-they last, like rain, which makes water worth 3, and others touch the trees on the table when they arrive, like hail.
-There are 9, and not all of them come up in each game.
+An optional variant: the weather changes every 3 turns. Some weathers alter the cards while they last, like rain, which
+makes water worth 3, and others touch the trees on the table when they arrive, like hail. There are 9, and not all of
+them come up in each game.
 
 ## Run it locally
 

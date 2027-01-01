@@ -45,10 +45,11 @@ last. Before changing a rule for its balance, check it with a player that looks 
 
 ## Rules that are easy to get wrong
 
-- Players only get trees of their team, and everyone plays the same number of trees and actions. Turns always alternate.
-- With 4 players each one has a deck of their own. With 2, `Game.duel` holds what changes: all your trees in hand, a shared
-  face-up row of actions and two cards per turn, except the first and the last one. Nobody has secrets there, so the
-  phone never covers the hand. A 2-player game without `duel` was saved by an earlier version and goes on with its rules.
+- Players only get trees of their team. Each one has a deck of their own, all with the same number of trees and actions, so
+  everyone plays the same number of cards and turns always alternate. Nothing may change how many cards someone has.
+- With 2 players turns have two cards, except the first and the last one, and whoever plays second starts with a larger
+  hand and a smaller deck. `Game.playsLeft` is only there in those games: one without it was saved by an earlier version
+  and goes on with one card per turn.
 - Teams are in plain sight and alternate around the table.
 - Starting hands always include trees, so the opener can plant.
 - Tokens travel with a transplanted tree and have no effect on a burnt one.
@@ -56,6 +57,6 @@ last. Before changing a rule for its balance, check it with a player that looks 
 - Equal points and equal trees is a tie.
 - A saved game outlives the version that wrote it. If the shape of `Game` changes, keep old saves readable;
   `resumeLocal` drops the ones that are not.
-- **Weather deck:** a variant, off by default, set in the options of `createGame`. It has 9 cards, one every 3 turns, or
-  every 2 with 2 players. Hail, dew and regrowth change the board when they arrive, after the move: their event keeps
-  the trees as they were, and `steps.ts` uses them to show the move on its own first.
+- **Weather deck:** a variant, off by default, set in the options of `createGame`. It has 9 cards, one every 3 turns, so
+  7 come up with 4 players and 4 with 2. Hail, dew and regrowth change the board when they arrive, after the move: their
+  event keeps the trees as they were, and `steps.ts` uses them to show the move on its own first.

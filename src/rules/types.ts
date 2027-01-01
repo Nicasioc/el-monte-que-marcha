@@ -34,21 +34,6 @@ export type Tree = {
 /** Each player draws from a deck of their own. Its last card is the top one. */
 export type Player = { name: string; team: Team; hand: Card[]; deck: Card[] };
 
-/**
- * What changes with 2 players: everyone holds all their trees from the start and the actions are shared, face up. The
- * opener plays one card and then every turn has two, so the last one has one again.
- */
-export type Duel = {
-  /** Face-up actions, for either player. */
-  row: ActionCard[];
-  /** The actions still to come up. The last one is the top one. */
-  deck: ActionCard[];
-  /** How many more actions each player has to use. They all start with the same number. */
-  actionsLeft: number[];
-  /** Cards still to be played in this turn. */
-  playsLeft: number;
-};
-
 export type Forest = { team: Team; trees: string[]; points: number };
 export type Result = {
   winner: Team | 'tie';
@@ -70,8 +55,11 @@ export type Game = {
   phase: 'play' | 'end';
   players: Player[];
   turn: number;
-  /** Only with 2 players. Games saved by earlier versions do not have it, and go on without it. */
-  duel?: Duel;
+  /**
+   * Cards still to be played in this turn, only with 2 players. Games saved by earlier versions do not have it, and go
+   * on with one card per turn.
+   */
+  playsLeft?: number;
   /** Optional: the weather deck. */
   weather: WeatherState | null;
   board: Tree[];
@@ -100,9 +88,10 @@ export type PlayerView = {
   myTeam: Team;
   myHand: Card[];
   players: { name: string; cards: number; team: Team }[];
-  /** Cards still to be drawn, adding up every deck. */
+  /** Cards still to be drawn, adding up everyone's decks. */
   cardsInDeck: number;
-  duel: Omit<Duel, 'deck'> | null;
+  /** Cards still to be played in this turn, or null where every turn has one. */
+  playsLeft: number | null;
   weather: { card: Weather | null; cardsInDeck: number; turnsLeft: number } | null;
   board: Tree[];
   events: GameEvent[];

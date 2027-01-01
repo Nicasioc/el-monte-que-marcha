@@ -40,7 +40,7 @@ for (const [variant, options] of Object.entries(VARIANTS)) {
           const game = store.load()!;
           assert.equal(v.me, game.turn);
           assert.ok(!('rng' in v) && !(v.weather && 'deck' in v.weather));
-          const hidden = [...(game.duel?.deck ?? []), ...game.players.flatMap((j, i) => [...j.deck, ...(i === v.me ? [] : j.hand)])];
+          const hidden = game.players.flatMap((j, i) => [...j.deck, ...(i === v.me ? [] : j.hand)]);
           const text = JSON.stringify(v);
           for (const c of hidden) assert.ok(!text.includes(`"id":"${c.id}"`), `${c.id} is visible`);
           v.players.forEach((j, i) => assert.equal(j.team, game.players[i]!.team));
@@ -128,7 +128,7 @@ test('a saved game that cannot be read is ignored', () => {
   const good = createGame(names(2), 1, { weather: true });
   const broken: unknown[] = [
     null, 7, 'x', [], {}, { ...good, players: undefined }, { ...good, turn: 9 }, { ...good, events: undefined },
-    { ...good, duel: {} }, { ...good, duel: { ...good.duel, row: [] } }, { ...good, phase: 'jugar' }, { ...good, phase: 'end' }, { ...good, board: [{ x: 0, y: 0 }] },
+    { ...good, playsLeft: 0 }, { ...good, phase: 'jugar' }, { ...good, phase: 'end' }, { ...good, board: [{ x: 0, y: 0 }] },
     { ...good, players: good.players.map((j) => ({ ...j, deck: [{ id: 'flood-1', type: 'flood' }] })) },
     // From before each player had a deck.
     { ...good, deck: [], winter: false, players: good.players.map(({ name, team, hand }) => ({ name, team, hand })) }, { ...good, weather: { ...good.weather, card: 'flood' } },
@@ -160,26 +160,16 @@ test('slots share one key, keep each other and survive a full or missing storage
   settings.save({ count: 2 });
 });
 
-test('a 2-player game saved when each one had a deck goes on with those rules', async () => {
-  const { players, duel, ...rest } = createGame(names(2), 5);
-  const actions = [...duel!.row, ...duel!.deck];
-  const store = memory();
-  store.save({
-    ...rest,
-    players: players.map((j, i) => {
-      const deck = [...j.hand.slice(2), ...actions.slice(i * 6 + 1, i * 6 + 6)];
-      const hand = [...j.hand.slice(0, 2), actions[i * 6]!];
-      return { ...j, hand: i === rest.turn ? [...hand, ...deck.splice(-1)] : hand, deck };
-    }),
-  });
-  const session = resumeLocal(store)!;
+test('a 2-player game saved when turns had one card goes on that way', async () => {
+  const { playsLeft: _, ...saved } = createGame(names(2), 5);
+  const session = resumeLocal(memory(JSON.stringify(saved)))!;
   const turns: number[] = [];
   for (let step = 0; session.view().phase !== 'end'; step++) {
-    assert.equal(session.view().duel, null);
+    assert.equal(session.view().playsLeft, null);
     turns.push(session.view().turn);
     await session.play(pick(session.view(), step * 7));
   }
-  assert.deepEqual(turns, Array.from({ length: 24 }, (_, i) => (rest.turn + i) % 2));
+  assert.deepEqual(turns, Array.from({ length: 24 }, (_, i) => (saved.turn + i) % 2));
 });
 
 test('a game saved with weathers that no longer exist can be finished', async () => {

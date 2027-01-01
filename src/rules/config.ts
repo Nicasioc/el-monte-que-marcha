@@ -9,13 +9,16 @@ export const CONFIG = {
   actions: { water: 3, pest: 3, transplant: 4, fire: 2 },
   /** With 4 players, every starting hand has these. They always include a tree, so whoever opens can plant. */
   startingHand: { trees: 2, actions: 1 },
-  /** With 2 players: face-up actions on the table, cards played each turn and turns each weather lasts. */
-  duel: { row: 3, plays: 2, weatherTurns: 2 },
+  /**
+   * With 2 players every turn has two cards, except the first and the last one. Whoever plays second starts with more
+   * cards in hand, to make up for not opening or closing. Everyone still plays the same number of cards.
+   */
+  duel: { plays: 2, openerHand: { trees: 2, actions: 2 }, secondHand: { trees: 3, actions: 3 } },
   weather: {
     /** One card of each. There are more than the changes in a game, so some never come up. */
     cards: ['rain', 'drought', 'heat', 'mud', 'spring', 'frost', 'hail', 'dew', 'regrowth'] as const,
     /**
-     * Turns each weather lasts with 4 players. It is odd so that it does not always change after the same player: nobody is always
+     * Turns each weather lasts. It is odd so that it does not always change after the same player: nobody is always
      * last, and the turn order stays untouched.
      */
     turns: 3,

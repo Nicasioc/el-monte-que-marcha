@@ -3,7 +3,7 @@ import '@fontsource/archivo/latin-400.css';
 import '@fontsource/archivo/latin-600.css';
 import './style.css';
 import {
-  CONFIG, InvalidMove, TEAMS, computeResult, legalMoves, boardAfter, cardsToPlay, freeSpots, areNeighbours, lastMoveEvents,
+  CONFIG, InvalidMove, TEAMS, computeResult, legalMoves, boardAfter, freeSpots, areNeighbours, lastMoveEvents,
 } from '../rules/index.ts';
 import type { Card, Tree, Weather, Team, GameEvent, Move, PlayerView } from '../rules/index.ts';
 import { forgetLocal, resumeLocal, startLocal } from '../session/local.ts';
@@ -66,9 +66,6 @@ let confirming = false;
 /** The next change is the move confirmed here, so its card leaves from the hand. */
 let expectingMine = false;
 
-/** With 2 players there is nothing to hide: everyone knows which trees the other has left, and the actions are face up. */
-const coversHands = () => settings.hideHands && !view?.duel;
-
 const board = createBoard(tap, () => stage.skip());
 const stage = createStage(board);
 
@@ -78,7 +75,7 @@ function enter(next: Session | null) {
   session = next;
   view = next?.view() ?? null;
   stopListening = next?.onChange(update) ?? (() => {});
-  covered = coversHands();
+  covered = settings.hideHands;
   queue = [];
   stage.clear();
   busy = expectingMine = false;
@@ -110,7 +107,7 @@ async function show(next: PlayerView, mine: boolean) {
   const steps = view && stepsBetween(view, next);
   // Someone else is looking now: the phone changes hands.
   passing = next.me !== view?.me;
-  if (passing) covered = coversHands();
+  if (passing) covered = settings.hideHands;
   if (!steps) {
     clearSelection();
     view = next;
@@ -260,23 +257,17 @@ function draw() {
   stage.clear();
   const after = proposal ? boardAfter(v, proposal) : v.board;
   app.querySelector('header')!.innerHTML = header(v, after);
-  app.querySelector('.notice')!.textContent = lastMoveEvents(v.events).map((e) => narrate(e, v)).filter(Boolean).join(' ');
+  app.querySelector('.notice')!.textContent = news(v).map((e) => narrate(e, v)).filter(Boolean).join(' ');
   app.querySelector('.hand')!.innerHTML = panel(v);
   // Until it is confirmed, a move is only marked: the trees stay as they are.
   drawBoard(v, proposal?.type === 'tree' ? after : v.board, proposal ? planMarks(proposal, v.board, after) : '');
 }
 
 /** Each move uses one card. */
-const movesLeft = (v: PlayerView) => v.players.reduce((n, j) => n + j.cards, v.cardsInDeck + (v.duel?.row.length ?? 0));
+const movesLeft = (v: PlayerView) => v.players.reduce((n, j) => n + j.cards, v.cardsInDeck);
 /** Turns left, counting this one. */
 const turnsToGo = (v: PlayerView) =>
-  v.duel ? 1 + Math.ceil((movesLeft(v) - v.duel.playsLeft) / CONFIG.duel.plays) : movesLeft(v);
-
-const count = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
-/** What a player still has to play. */
-const remaining = (v: PlayerView, i: number) => v.duel
-  ? `${count(v.players[i]!.cards, 'árbol', 'árboles')} y ${count(v.duel.actionsLeft[i]!, 'acción', 'acciones')}`
-  : count(v.players[i]!.cards, 'carta', 'cartas');
+  v.playsLeft === null ? movesLeft(v) : 1 + Math.ceil((movesLeft(v) - v.playsLeft) / CONFIG.duel.plays);
 
 /** Whoever is marked as playing: while a move is being shown, the player who made it. */
 function activePlayer(v: PlayerView): number {
@@ -288,7 +279,7 @@ function header(v: PlayerView, trees: Tree[]): string {
   const { forests } = computeResult(trees);
   const active = activePlayer(v);
   return `<ul class="players">${v.players.map((j, i) =>
-    `<li${i === active && v.phase !== 'end' ? ' class="active" aria-current="true"' : ''}><b>${html(j.name)}</b><span>${remaining(v, i)}</span><span class="side ${j.team}">${TEAM_NAME[j.team]}</span></li>`).join('')}</ul>
+    `<li${i === active && v.phase !== 'end' ? ' class="active" aria-current="true"' : ''}><b>${html(j.name)}</b><span>${j.cards} ${j.cards === 1 ? 'carta' : 'cartas'}</span><span class="side ${j.team}">${TEAM_NAME[j.team]}</span></li>`).join('')}</ul>
     <div class="score">
       <p class="native"><span>Nativas</span><b>${forests.native.points}</b></p>
       <p class="exotic"><b>${forests.exotic.points}</b><span>Exóticas</span></p>
@@ -302,6 +293,15 @@ function weatherBar(v: PlayerView, { card: c, turnsLeft }: NonNullable<PlayerVie
   const turns = turnsLeft === 1 ? 'Cambia después de este turno' : `Cambia en ${turnsLeft} turnos`;
   const when = v.phase === 'end' ? '' : turnsToGo(v) <= turnsLeft ? 'Queda hasta el final.' : `${turns}.`;
   return `<div class="weather">${svg(c ? weatherArt(c) : cardBack)}<p><b>${name}.</b> ${effect} <span>${when}</span></p></div>`;
+}
+
+/** The last move, with the one before it if they were the two cards of the same turn: the other player has to know both. */
+function news(v: PlayerView): GameEvent[] {
+  const last = lastMoveEvents(v.events);
+  const [move] = last;
+  const previous = v.events.at(-last.length - 1);
+  const sameTurn = v.playsLeft !== null && move && previous && 'player' in move && 'player' in previous && move.player === previous.player;
+  return sameTurn ? [previous, ...last] : last;
 }
 
 function narrate(e: GameEvent, v: PlayerView): string {
@@ -341,28 +341,25 @@ function panel(v: PlayerView): string {
       <div class="buttons"><button class="primary" data-action="reveal">Ver mis cartas</button></div>`;
   }
   return `<div class="turn"><h2>${name}</h2><p class="team ${v.myTeam}">Sos de las ${TEAM_NAME[v.myTeam]}</p></div>
-    ${v.duel ? duelCards(v, v.duel) : `<div class="cards" style="--n:${Math.max(4, v.myHand.length)}">${hand(v.myHand, v)}</div>`}
+    <div class="cards" style="--n:${v.myHand.length > 4 ? 5 : 4}">${inOrder(v).map((c) => handCard(c, c.id === card, v.weather?.card)).join('')}</div>
     <div class="action">${proposal
       ? `<button class="primary" data-action="confirm">${proposal.type === 'fire' && proposal.other ? 'Quemar los dos' : MOVE_LABEL[proposal.type]}</button>`
       : `<p>${busy ? 'Tocá la mesa para adelantar.' : hint(v)}</p>`}</div>`;
 }
 
-const hand = (cards: Card[], v: PlayerView) => cards.map((c) => handCard(c, c.id === card, v.weather?.card)).join('');
-
-/** With 2 players: the actions on the table, for both, and the trees of whoever is in turn. */
-function duelCards(v: PlayerView, { row, actionsLeft }: NonNullable<PlayerView['duel']>): string {
-  const left = actionsLeft[v.me]!;
-  const note = left === 0 ? 'Ya usaste todas tus acciones.' : `Acciones para los dos. ${left === 1 ? 'Te queda 1.' : `Te quedan ${left}.`}`;
-  return `<div class="cards row${left === 0 ? ' spent' : ''}">${hand(row, v)}<p>${note}</p></div>
-    <div class="cards trees" style="--n:${CONFIG.values.length}">${hand(v.myHand, v)}</div>`;
+/** With 2 players hands are larger: trees go first, from the weakest to the strongest, and then the actions. */
+function inOrder(v: PlayerView): Card[] {
+  if (v.playsLeft === null) return v.myHand;
+  const place = (c: Card) => (c.type === 'tree' ? c.value : 10 + ['water', 'pest', 'transplant', 'fire'].indexOf(c.type));
+  return v.myHand.toSorted((a, b) => place(a) - place(b));
 }
 
-/** How many cards are left to play in this turn, said before choosing one. */
-function playsLeft(v: PlayerView): string {
-  if (!v.duel) return 'Elegí una carta para jugar.';
-  if (v.duel.playsLeft > 1) return 'Jugás dos cartas. Elegí la primera.';
+/** What to do before choosing a card: with 2 players it says how many are left in this turn. */
+function askForCard(v: PlayerView): string {
+  if (v.playsLeft === null) return 'Elegí una carta para jugar.';
+  if (v.playsLeft > 1) return 'Jugás dos cartas. Elegí la primera.';
   const [last] = lastMoveEvents(v.events);
-  return last && 'player' in last && last.player === v.turn ? 'Ahora elegí la segunda.' : 'En este turno jugás una sola carta. Elegila.';
+  return last && 'player' in last && last.player === v.turn ? 'Ahora elegí la segunda.' : 'En este turno jugás una sola carta.';
 }
 
 const MOVE_LABEL: Record<Move['type'], string> = {
@@ -371,9 +368,9 @@ const MOVE_LABEL: Record<Move['type'], string> = {
 };
 
 function hint(v: PlayerView): string {
-  const c = cardsToPlay(v).find((m) => m.id === card);
+  const c = v.myHand.find((m) => m.id === card);
   switch (c?.type) {
-    case undefined: return playsLeft(v);
+    case undefined: return askForCard(v);
     case 'tree': return 'Tocá un lugar libre en la mesa.';
     case 'water': return v.weather?.card === 'drought' ? 'Con sequía el riego no suma. Podés jugarlo igual o elegir otra carta.' : 'Tocá el árbol que querés regar.';
     case 'pest': return 'Tocá el árbol que querés debilitar.';
@@ -407,7 +404,7 @@ function planMarks(move: Move, before: Tree[], after: Tree[]): string {
 
 function drawBoard(v: PlayerView, trees: Tree[], marks: string) {
   const active = !busy && !covered && v.phase !== 'end';
-  const type = cardsToPlay(v).find((c) => c.id === card)?.type;
+  const type = v.myHand.find((c) => c.id === card)?.type;
   const eligible = new Set<string>();
   const spreads = v.weather?.card === 'drought' && type === 'fire';
   if (active && spreads && marked.length === 1) {
@@ -460,8 +457,8 @@ function drawHome() {
         `<label><input type="radio" name="count" id="count-${n}" value="${n}"${n === settings.count ? ' checked' : ''}><span>${n}</span></label>`).join('')}</fieldset>
       <fieldset class="names"><legend>Nombres, en orden de mesa</legend>${settings.names.map((n, i) =>
         `<input id="name-${i}" maxlength="12" autocomplete="off" aria-label="Jugador ${i + 1}" placeholder="Jugador ${i + 1}" value="${html(n)}"${i >= settings.count ? ' hidden' : ''}>`).join('')}</fieldset>
-      <label class="option"${settings.count === 2 ? ' hidden' : ''}><input type="checkbox" id="hide-hands"${settings.hideHands ? ' checked' : ''}><span>Tapar las cartas entre turnos, para pasarse el teléfono</span></label>
-      <label class="option"><input type="checkbox" id="weather"${settings.weather ? ' checked' : ''}><span>Mazo de clima, a prueba: cada pocos turnos cambia el clima, que altera las cartas</span></label>
+      <label class="option"><input type="checkbox" id="hide-hands"${settings.hideHands ? ' checked' : ''}><span>Tapar las cartas entre turnos, para pasarse el teléfono</span></label>
+      <label class="option"><input type="checkbox" id="weather"${settings.weather ? ' checked' : ''}><span>Mazo de clima, a prueba: cada ${CONFIG.weather.turns} turnos cambia el clima, que altera las cartas</span></label>
       <div class="buttons"><button class="primary">Empezar</button><button class="soft help" type="button">Cómo se juega</button></div>
     </form></main>`;
 }
@@ -471,7 +468,6 @@ app.addEventListener('input', (e) => {
   if (t.name === 'count') {
     settings.count = t.value === '2' ? 2 : 4;
     app.querySelectorAll<HTMLInputElement>('.names input').forEach((n, i) => { n.hidden = i >= settings.count; });
-    app.querySelector<HTMLInputElement>('#hide-hands')!.closest('label')!.hidden = settings.count === 2;
   } else if (t.id === 'hide-hands') {
     settings.hideHands = t.checked;
   } else if (t.id === 'weather') {
