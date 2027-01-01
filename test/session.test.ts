@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import {
   InvalidMove, boardAfter, createGame, lastMoveEvents, legalMoves, play, viewFor,
 } from '../src/rules/index.ts';
-import type { Game, GameOptions, Move, PlayerView } from '../src/rules/index.ts';
+import type { Game, Move, PlayerView } from '../src/rules/index.ts';
 import { forgetLocal, resumeLocal, startLocal } from '../src/session/local.ts';
 import { slot } from '../src/session/storage.ts';
 import type { Slot } from '../src/session/storage.ts';
@@ -22,58 +22,54 @@ const pick = (v: PlayerView, n: number): Move => {
   return options[n % options.length]!;
 };
 
-const VARIANTS: Record<string, GameOptions> = { normal: {}, weather: { weather: true } };
-
-for (const [variant, options] of Object.entries(VARIANTS)) {
-  test(`a session plays whole games without showing any secret (${variant})`, async () => {
-    for (const count of [2, 4]) {
-      for (let seed = 0; seed < 40; seed++) {
-        const store = memory();
-        const session = startLocal(names(count), options, store, seed);
-        const seen = [session.view()];
-        session.onChange((v) => seen.push(v));
-        for (let step = 0; session.view().phase !== 'end'; step++) {
-          assert.ok(step < 40, 'the game does not end');
-          const v = seen.at(-1)!;
-          assert.deepEqual(v, session.view());
-          // The full game is only in the store: compare it with what the screen got.
-          const game = store.load()!;
-          assert.equal(v.me, game.turn);
-          assert.ok(!('rng' in v) && !(v.weather && 'deck' in v.weather));
-          const hidden = game.players.flatMap((j, i) => [...j.deck, ...(i === v.me ? [] : j.hand)]);
-          const text = JSON.stringify(v);
-          for (const c of hidden) assert.ok(!text.includes(`"id":"${c.id}"`), `${c.id} is visible`);
-          v.players.forEach((j, i) => assert.equal(j.team, game.players[i]!.team));
-          await session.play(pick(v, seed * 31 + step * 17));
-        }
-        const last = seen.at(-1)!;
-        assert.equal(last.phase, 'end');
-        assert.ok(last.result);
+test('a session plays whole games without showing any secret', async () => {
+  for (const count of [2, 4]) {
+    for (let seed = 0; seed < 40; seed++) {
+      const store = memory();
+      const session = startLocal(names(count), store, seed);
+      const seen = [session.view()];
+      session.onChange((v) => seen.push(v));
+      for (let step = 0; session.view().phase !== 'end'; step++) {
+        assert.ok(step < 40, 'the game does not end');
+        const v = seen.at(-1)!;
+        assert.deepEqual(v, session.view());
+        // The full game is only in the store: compare it with what the screen got.
+        const game = store.load()!;
+        assert.equal(v.me, game.turn);
+        assert.ok(!('rng' in v) && !(v.weather && 'deck' in v.weather));
+        const hidden = game.players.flatMap((j, i) => [...j.deck, ...(i === v.me ? [] : j.hand)]);
+        const text = JSON.stringify(v);
+        for (const c of hidden) assert.ok(!text.includes(`"id":"${c.id}"`), `${c.id} is visible`);
+        v.players.forEach((j, i) => assert.equal(j.team, game.players[i]!.team));
+        await session.play(pick(v, seed * 31 + step * 17));
       }
+      const last = seen.at(-1)!;
+      assert.equal(last.phase, 'end');
+      assert.ok(last.result);
     }
-  });
+  }
+});
 
-  test(`the preview from a view matches the board after playing (${variant})`, () => {
-    for (let seed = 0; seed < 15; seed++) {
-      let p = createGame(names(seed % 2 ? 2 : 4), seed, options);
-      for (let step = 0; p.phase !== 'end'; step++) {
-        const v = viewFor(p, p.turn);
-        const before = structuredClone(v);
-        assert.deepEqual(legalMoves(v), legalMoves(p));
-        for (const move of legalMoves(v)) {
-          const { board, events } = play(p, p.turn, move);
-          // The preview cannot know which weather comes next.
-          const changed = events.slice(p.events.length).flatMap((e) => (e.type === 'weather' ? e.changed : []));
-          assert.deepEqual(boardAfter(v, move), board.map((a) => changed.find((c) => c.card.id === a.card.id) ?? a));
-        }
-        assert.deepEqual(v, before, 'the view does not change');
-        const next = play(p, p.turn, pick(v, seed + step * 7));
-        assert.deepEqual(lastMoveEvents(next.events), next.events.slice(p.events.length));
-        p = next;
+test('the preview from a view matches the board after playing', () => {
+  for (let seed = 0; seed < 15; seed++) {
+    let p = createGame(names(seed % 2 ? 2 : 4), seed);
+    for (let step = 0; p.phase !== 'end'; step++) {
+      const v = viewFor(p, p.turn);
+      const before = structuredClone(v);
+      assert.deepEqual(legalMoves(v), legalMoves(p));
+      for (const move of legalMoves(v)) {
+        const { board, events } = play(p, p.turn, move);
+        // The preview cannot know which weather comes next.
+        const changed = events.slice(p.events.length).flatMap((e) => (e.type === 'weather' ? e.changed : []));
+        assert.deepEqual(boardAfter(v, move), board.map((a) => changed.find((c) => c.card.id === a.card.id) ?? a));
       }
+      assert.deepEqual(v, before, 'the view does not change');
+      const next = play(p, p.turn, pick(v, seed + step * 7));
+      assert.deepEqual(lastMoveEvents(next.events), next.events.slice(p.events.length));
+      p = next;
     }
-  });
-}
+  }
+});
 
 test('before the first move there is no news', () => {
   assert.deepEqual(createGame(names(2), 1).events, []);
@@ -82,7 +78,7 @@ test('before the first move there is no news', () => {
 
 test('an illegal move is rejected and the game stays as it was', async () => {
   const store = memory();
-  const session = startLocal(names(2), {}, store, 3);
+  const session = startLocal(names(2), store, 3);
   const [before, saved] = [session.view(), store.text];
   let changes = 0;
   session.onChange(() => changes++);
@@ -100,7 +96,7 @@ test('an illegal move is rejected and the game stays as it was', async () => {
 });
 
 test('nobody hears about a game after they stop listening', async () => {
-  const session = startLocal(names(2), {}, memory(), 3);
+  const session = startLocal(names(2), memory(), 3);
   let changes = 0;
   const stop = session.onChange(() => changes++);
   await session.play(pick(session.view(), 0));
@@ -110,9 +106,12 @@ test('nobody hears about a game after they stop listening', async () => {
 });
 
 test('a closed game continues where it was, and a forgotten one does not come back', async () => {
-  for (const options of Object.values(VARIANTS)) {
-    const store = memory();
-    let session = startLocal(names(4), options, store, 9);
+  const game = createGame(names(4), 9);
+  // Earlier versions could be played without weather.
+  for (const saved of [game, { ...game, weather: null }]) {
+    const store = memory(JSON.stringify(saved));
+    let session = resumeLocal(store)!;
+    assert.deepEqual(session.view(), viewFor(saved, saved.turn));
     for (let step = 0; session.view().phase !== 'end'; step++) {
       await session.play(pick(session.view(), step));
       const resumed = resumeLocal(store)!;
@@ -125,7 +124,7 @@ test('a closed game continues where it was, and a forgotten one does not come ba
 });
 
 test('a saved game that cannot be read is ignored', () => {
-  const good = createGame(names(2), 1, { weather: true });
+  const good = createGame(names(2), 1);
   const broken: unknown[] = [
     null, 7, 'x', [], {}, { ...good, players: undefined }, { ...good, turn: 9 }, { ...good, events: undefined },
     { ...good, phase: 'jugar' }, { ...good, phase: 'end' }, { ...good, board: [{ x: 0, y: 0 }] },
@@ -164,7 +163,7 @@ test('a game saved with weathers that no longer exist can be finished', async ()
   const retired = ['sun', 'rain', 'drought', 'heat', 'wind', 'mud', 'frost', 'winter'];
   for (const card of [null, 'sun', 'rain']) {
     const store = memory();
-    startLocal(names(2), { weather: true }, store, 5);
+    startLocal(names(2), store, 5);
     const saved = store.load()!;
     const deck = retired.filter((w) => w !== card);
     const events = card ? [{ type: 'weather', weather: card }] : [];

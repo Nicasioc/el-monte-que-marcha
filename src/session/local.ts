@@ -1,5 +1,5 @@
 import { CONFIG, computeResult, createDeck, createGame, legalMoves, play, viewFor } from '../rules/index.ts';
-import type { Card, Game, GameOptions, PlayerView, Weather } from '../rules/index.ts';
+import type { Card, Game, PlayerView, Weather } from '../rules/index.ts';
 import type { Session } from './session.ts';
 import { slot } from './storage.ts';
 import type { Slot } from './storage.ts';
@@ -26,11 +26,10 @@ function localSession(game: Game, store: Slot<Game>): Session {
 
 export function startLocal(
   names: string[],
-  options: GameOptions = {},
   store = savedGame,
   seed = crypto.getRandomValues(new Int32Array(1))[0]!,
 ): Session {
-  const game = createGame(names, seed, options);
+  const game = createGame(names, seed);
   store.save(game);
   return localSession(game, store);
 }
