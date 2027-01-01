@@ -10,14 +10,16 @@ export const CONFIG = {
   /** Every starting hand has these. They always include a tree, so whoever opens can plant. */
   startingHand: { trees: 2, actions: 1 },
   weather: {
-    common: ['sun', 'rain', 'drought', 'heat', 'wind', 'mud'] as const,
+    /** One card of each. There are more than the changes in a game, so some never come up. */
+    cards: ['rain', 'drought', 'heat', 'mud', 'spring', 'frost', 'hail', 'dew', 'regrowth'] as const,
     /**
      * Turns each weather lasts. It is odd so that it does not always change after the same player: nobody is always
      * last, and the turn order stays untouched.
      */
     turns: 3,
-    /** Where in the weather deck Frost can come up, counting from 1. */
-    frost: [1, 3] as const,
+    /** Printed values of the trees that hail weakens and dew strengthens. */
+    hail: [4, 5],
+    dew: [1, 2],
   },
   waterPoints: 1,
   pestPoints: 1,

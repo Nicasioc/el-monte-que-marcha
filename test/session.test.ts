@@ -60,7 +60,12 @@ for (const [variant, options] of Object.entries(VARIANTS)) {
         const v = viewFor(p, p.turn);
         const before = structuredClone(v);
         assert.deepEqual(legalMoves(v), legalMoves(p));
-        for (const move of legalMoves(v)) assert.deepEqual(boardAfter(v, move), play(p, p.turn, move).board);
+        for (const move of legalMoves(v)) {
+          const { board, events } = play(p, p.turn, move);
+          // The preview cannot know which weather comes next.
+          const changed = events.slice(p.events.length).flatMap((e) => (e.type === 'weather' ? e.changed : []));
+          assert.deepEqual(boardAfter(v, move), board.map((a) => changed.find((c) => c.card.id === a.card.id) ?? a));
+        }
         assert.deepEqual(v, before, 'the view does not change');
         const next = play(p, p.turn, pick(v, seed + step * 7));
         assert.deepEqual(lastMoveEvents(next.events), next.events.slice(p.events.length));
@@ -126,7 +131,7 @@ test('a saved game that cannot be read is ignored', () => {
     { ...good, phase: 'jugar' }, { ...good, phase: 'end' }, { ...good, board: [{ x: 0, y: 0 }] },
     { ...good, players: good.players.map((j) => ({ ...j, deck: [{ id: 'flood-1', type: 'flood' }] })) },
     // From before each player had a deck.
-    { ...good, deck: [], winter: false, players: good.players.map(({ name, team, hand }) => ({ name, team, hand })) }, { ...good, weather: { ...good.weather, card: 'hail' } },
+    { ...good, deck: [], winter: false, players: good.players.map(({ name, team, hand }) => ({ name, team, hand })) }, { ...good, weather: { ...good.weather, card: 'flood' } },
   ];
   assert.ok(resumeLocal(memory(JSON.stringify(good))));
   for (const game of broken) assert.equal(resumeLocal(memory(JSON.stringify(game))), null, JSON.stringify(game)?.slice(0, 80));
@@ -155,15 +160,21 @@ test('slots share one key, keep each other and survive a full or missing storage
   settings.save({ count: 2 });
 });
 
-test('a game saved when Winter could end it can be finished without it', async () => {
-  const store = memory();
-  startLocal(names(2), { weather: true }, store, 5);
-  const saved = store.load()!;
-  saved.weather!.deck.splice(1, 0, 'winter' as never);
-  store.save({ ...saved, winterIn: 20 } as typeof saved);
-  const session = resumeLocal(store)!;
-  let moves = 0;
-  for (; session.view().phase !== 'end'; moves++) await session.play(pick(session.view(), moves));
-  assert.equal(moves, 24);
-  assert.ok(session.view().result);
+test('a game saved with weathers that no longer exist can be finished', async () => {
+  const retired = ['sun', 'rain', 'drought', 'heat', 'wind', 'mud', 'frost', 'winter'];
+  for (const card of [null, 'sun', 'rain']) {
+    const store = memory();
+    startLocal(names(2), { weather: true }, store, 5);
+    const saved = store.load()!;
+    const deck = retired.filter((w) => w !== card);
+    const events = card ? [{ type: 'weather', weather: card }] : [];
+    store.save({ ...saved, winterIn: 20, weather: { ...saved.weather!, deck, card }, events } as never);
+    const session = resumeLocal(store)!;
+    const start = session.view();
+    assert.equal(start.weather!.card, card === 'sun' ? null : card);
+    let moves = 0;
+    for (; session.view().phase !== 'end'; moves++) await session.play(pick(session.view(), moves));
+    assert.equal(moves, 24);
+    assert.ok(session.view().result);
+  }
 });

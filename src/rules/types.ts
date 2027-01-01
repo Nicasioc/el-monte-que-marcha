@@ -5,8 +5,11 @@ export type TreeCard = { id: string; type: 'tree'; team: Team; value: number };
 export type ActionCard = { id: string; type: 'water' | 'pest' | 'transplant' | 'fire' };
 export type Card = TreeCard | ActionCard;
 
-/** `frost` swaps the trees in every hand once. */
-export type Weather = 'sun' | 'rain' | 'drought' | 'heat' | 'wind' | 'mud' | 'frost';
+/**
+ * Rain, drought, heat and mud change what the actions do; spring and frost, the trees that are planted.
+ * Hail, dew and regrowth act on the board once, when they come up.
+ */
+export type Weather = 'rain' | 'drought' | 'heat' | 'mud' | 'spring' | 'frost' | 'hail' | 'dew' | 'regrowth';
 export type WeatherState = {
   /** The next card is the last one in the list. */
   deck: Weather[];
@@ -41,7 +44,8 @@ export type GameEvent =
   | { type: 'fire'; player: number; tree: string; other?: string }
   | { type: 'transplant'; player: number; a: string; b: string }
   | { type: 'discarded'; player: number }
-  | { type: 'weather'; weather: Weather }
+  /** `changed` has the trees it touched, as they were before. */
+  | { type: 'weather'; weather: Weather; changed: Tree[] }
   | { type: 'end' };
 
 /** Full state, secrets included. Plain JSON, so it can be saved or sent. */
@@ -63,7 +67,7 @@ export type GameOptions = { weather?: boolean };
 export type Move =
   | { type: 'tree'; card: string; x: number; y: number }
   | { type: 'water' | 'pest'; card: string; tree: string }
-  /** `other` is the neighbour that burns with wind. */
+  /** `other` is the neighbour that burns in a drought. */
   | { type: 'fire'; card: string; tree: string; other?: string }
   | { type: 'transplant'; card: string; a: string; b: string }
   /** Only legal when no card in hand can be played. */

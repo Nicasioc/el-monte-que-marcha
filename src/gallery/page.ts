@@ -29,7 +29,8 @@ const TEAM: Record<Team, string> = { native: 'Native', exotic: 'Exotic' };
 // Records, so that a new type of card or weather does not compile until it is here.
 const ACTIONS: Record<ActionCard['type'], string> = { water: 'Water', pest: 'Pest', transplant: 'Transplant', fire: 'Fire' };
 const WEATHER: Record<Weather, string> = {
-  sun: 'Sun', rain: 'Rain', drought: 'Drought', heat: 'Heat', wind: 'Wind', mud: 'Mud', frost: 'Frost',
+  rain: 'Rain', drought: 'Drought', heat: 'Heat', mud: 'Mud', spring: 'Spring', frost: 'Frost',
+  hail: 'Hail', dew: 'Dew', regrowth: 'Regrowth',
 };
 
 const TOKENS: [label: string, tree: Tree][] = [
@@ -85,6 +86,8 @@ const HAND: [label: string, card: Card, selected: boolean, weather?: Weather][] 
   ['Transplant, no effect in mud', action('transplant'), false, 'mud'],
   ['Water with rain', action('water'), false, 'rain'],
   ['Pest with heat', action('pest'), false, 'heat'],
+  ['Tree in spring', treeCard('native', 5), false, 'spring'],
+  ['Tree in frost', treeCard('exotic', 5), false, 'frost'],
 ];
 
 /** More trees than a game has, on a board 11 wide. */

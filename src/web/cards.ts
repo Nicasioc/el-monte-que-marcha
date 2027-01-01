@@ -20,14 +20,19 @@ const use = (name: string, x = 0, y = 0, side = 100) =>
 const treeName = (team: Team, value: number) => `${team === 'native' ? 'native' : 'exotic'}-${value}`;
 
 /** What a card adds or takes, when the weather makes it different from what its drawing says. */
-const boost = (c: Card, weather?: Weather | null) =>
-  c.type === 'water' && weather === 'rain' ? '+2' : c.type === 'pest' && weather === 'heat' ? '−2' : '';
+function boost(c: Card, weather?: Weather | null): { kind: 'water' | 'pest'; text: string } | null {
+  if (c.type === 'water' && weather === 'rain') return { kind: 'water', text: '+2' };
+  if (c.type === 'pest' && weather === 'heat') return { kind: 'pest', text: '−2' };
+  if (c.type === 'tree' && weather === 'spring') return { kind: 'water', text: '+1' };
+  if (c.type === 'tree' && weather === 'frost') return { kind: 'pest', text: '−1' };
+  return null;
+}
 
 /** A card as drawn, except for its number when the weather changes it. */
 export const cardArt = (c: Card, weather?: Weather | null): string => {
-  const number = boost(c, weather);
+  const extra = boost(c, weather);
   return use(c.type === 'tree' ? treeName(c.team, c.value) : c.type)
-    + (number && `<g class="chip ${c.type}"><circle cx="79" cy="79" r="18"/><text x="79" y="86" font-size="21">${number}</text></g>`);
+    + (extra ? `<g class="chip ${extra.kind}"><circle cx="79" cy="79" r="18"/><text x="79" y="86" font-size="21">${extra.text}</text></g>` : '');
 };
 
 /** A small label against the right edge of a card. The text fills it, so that it can be read on a small board. */
@@ -105,6 +110,9 @@ const isDisabled = (c: Card, weather?: Weather | null) =>
   (c.type === 'water' && weather === 'drought') || (c.type === 'transplant' && weather === 'mud');
 
 /** A card in the hand, with its name. */
-export const handCard = (c: Card, selected: boolean, weather?: Weather | null): string =>
-  `<button type="button" data-card="${c.id}" aria-pressed="${selected}"${isDisabled(c, weather) ? ' class="disabled"' : ''}>${svg(cardArt(c, weather))}<span>${
-    c.type === 'tree' ? `${c.team === 'native' ? 'Nativo' : 'Exótico'}<span class="sr-only"> de ${c.value}</span>` : `${CARD_NAME[c.type]} ${boost(c, weather)}`.trim()}</span></button>`;
+export const handCard = (c: Card, selected: boolean, weather?: Weather | null): string => {
+  const extra = boost(c, weather)?.text ?? '';
+  const name = c.type === 'tree'
+    ? `${c.team === 'native' ? 'Nativo' : 'Exótico'}<span class="sr-only"> de ${c.value}</span>` : CARD_NAME[c.type];
+  return `<button type="button" data-card="${c.id}" aria-pressed="${selected}"${isDisabled(c, weather) ? ' class="disabled"' : ''}>${svg(cardArt(c, weather))}<span>${`${name} ${extra}`.trim()}</span></button>`;
+};

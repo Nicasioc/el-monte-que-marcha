@@ -23,13 +23,15 @@ const html = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`
 const TEAM_NAME: Record<Team, string> = { native: 'nativas', exotic: 'exóticas' };
 
 const WEATHER: Record<Weather, [name: string, effect: string]> = {
-  sun: ['Sol', 'No cambia nada.'],
   rain: ['Lluvia', 'El riego suma 2.'],
-  drought: ['Sequía', 'El riego no suma.'],
+  drought: ['Sequía', 'El riego no suma y el incendio quema también un árbol vecino.'],
   heat: ['Calor', 'La plaga resta 2.'],
-  wind: ['Viento', 'El incendio quema también un árbol vecino.'],
   mud: ['Barro', 'No se puede trasplantar.'],
-  frost: ['Helada', 'Los árboles de cada mano ya se mezclaron con su mazo. No cambia nada más.'],
+  spring: ['Primavera', 'Los árboles que se plantan valen 1 más.'],
+  frost: ['Helada', 'Los árboles que se plantan valen 1 menos.'],
+  hail: ['Granizo', 'Al salir, los árboles de 4 y 5 pierden 1.'],
+  dew: ['Rocío', 'Al salir, los árboles de 1 y 2 ganan 1.'],
+  regrowth: ['Rebrote', 'Al salir, los árboles quemados vuelven y valen 1.'],
 };
 
 // ---------- What this phone remembers ----------
@@ -135,6 +137,9 @@ async function show(next: PlayerView, mine: boolean) {
       const start = from ?? squareOf(`.players li:nth-child(${event.player + 1})`);
       await stage.play(event, before, view.board, start, !mine, view.weather?.card);
       if (session !== showing) return;
+    } else if (event.changed.length > 0) {
+      await stage.arrive(event.weather, event.changed);
+      if (session !== showing) return;
     }
   }
 }
@@ -204,7 +209,7 @@ function tap(target: string) {
 
   const mine = possible.filter((j) => 'card' in j && j.card === card);
   if (mine.some((j) => j.type === 'fire' && j.other)) {
-    // With wind you pick two: first the tree, then its neighbour.
+    // In a drought you pick two: first the tree, then its neighbour.
     const [a] = marked;
     const pair = marked.length === 1
       ? mine.find((j) => j.type === 'fire' && j.tree === a && j.other === target)
@@ -298,7 +303,7 @@ function narrate(e: GameEvent, v: PlayerView): string {
     case 'water': return `${who} regó un ${tree(e.tree)}.`;
     case 'pest': return `${who} le echó una plaga a un ${tree(e.tree)}.`;
     case 'transplant': return `${who} trasplantó un ${tree(e.a)} y un ${tree(e.b)}.`;
-    case 'fire': return `${who} quemó un ${tree(e.tree)}${e.other ? ` y el viento llevó el fuego a un ${tree(e.other)}` : ''}.`;
+    case 'fire': return `${who} quemó un ${tree(e.tree)}${e.other ? ` y el fuego pasó a un ${tree(e.other)}` : ''}.`;
     case 'discarded': return `${who} no podía jugar y descartó una carta.`;
     case 'weather': return `Cambió el clima: ${WEATHER[e.weather][0].toLowerCase()}.`;
     case 'end': return '';
@@ -343,8 +348,8 @@ function hint(v: PlayerView): string {
     case 'water': return v.weather?.card === 'drought' ? 'Con sequía el riego no suma. Podés jugarlo igual o elegir otra carta.' : 'Tocá el árbol que querés regar.';
     case 'pest': return 'Tocá el árbol que querés debilitar.';
     case 'fire':
-      if (v.weather?.card !== 'wind') return 'Tocá el árbol que querés quemar.';
-      return marked.length ? 'Ahora tocá el vecino que también se quema.' : 'Hay viento: se queman dos. Tocá el primero.';
+      if (v.weather?.card !== 'drought') return 'Tocá el árbol que querés quemar.';
+      return marked.length ? 'Ahora tocá el vecino que también se quema.' : 'Con sequía se queman dos. Tocá el primero.';
     case 'transplant':
       if (v.weather?.card === 'mud') return 'Con barro no se puede trasplantar. Elegí otra carta.';
       if (v.board.length < 2) return 'Todavía no hay dos árboles para cambiar. Elegí otra carta.';
@@ -374,8 +379,8 @@ function drawBoard(v: PlayerView, trees: Tree[], marks: string) {
   const active = !busy && !covered && v.phase !== 'end';
   const type = v.myHand.find((c) => c.id === card)?.type;
   const eligible = new Set<string>();
-  const wind = v.weather?.card === 'wind' && type === 'fire';
-  if (active && wind && marked.length === 1) {
+  const spreads = v.weather?.card === 'drought' && type === 'fire';
+  if (active && spreads && marked.length === 1) {
     const first = v.board.find((a) => a.card.id === marked[0])!;
     v.board.filter((a) => a === first || (!a.burnt && areNeighbours(a, first))).forEach((a) => eligible.add(a.card.id));
   } else if (active && (type === 'water' || type === 'pest' || type === 'fire')) {

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { lastMoveEvents, legalMoves } from '../src/rules/index.ts';
+import { boardAfter, lastMoveEvents, legalMoves } from '../src/rules/index.ts';
 import type { GameOptions } from '../src/rules/index.ts';
 import { startLocal } from '../src/session/local.ts';
 import { stepsBetween } from '../src/web/steps.ts';
@@ -15,7 +15,8 @@ test('every move is told one thing at a time, in order, and ends in the real vie
       const session = startLocal(names, options, { load: () => null, save() {} }, seed);
       for (let turn = 0, view = session.view(); view.phase !== 'end'; turn++) {
         const moves = legalMoves(view);
-        await session.play(moves[(seed * 31 + turn * 17) % moves.length]!);
+        const move = moves[(seed * 31 + turn * 17) % moves.length]!;
+        await session.play(move);
         const next = session.view();
         const steps = stepsBetween(view, next)!;
         assert.deepEqual(steps.map((s) => s.event), lastMoveEvents(next.events));
@@ -25,7 +26,10 @@ test('every move is told one thing at a time, in order, and ends in the real vie
           assert.equal(v.phase, 'play');
           assert.equal(v.turn, view.turn, 'it is still the turn of whoever played');
           assert.ok(!v.result, 'the ending is not given away');
-          if (event.type !== 'weather') assert.deepEqual(v.weather, view.weather);
+          if (event.type !== 'weather') {
+            assert.deepEqual(v.weather, view.weather);
+            assert.deepEqual(v.board, boardAfter(view, move), 'the move is shown before what the weather does');
+          }
         }
         kinds.add(steps.map((s) => s.event.type).slice(1).join('+'));
         view = next;

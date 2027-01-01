@@ -38,12 +38,28 @@ export function startLocal(
 /** The saved game, or nothing if there is none or this version cannot read it. */
 export function resumeLocal(store = savedGame): Session | null {
   const game = store.load();
-  // Earlier versions had a Winter card in the weather deck.
-  if (Array.isArray(game?.weather?.deck)) game.weather.deck = game.weather.deck.filter((w: string) => w !== 'winter');
+  try {
+    if (game?.weather) replaceRetired(game);
+  } catch {
+    return null;
+  }
   return game && isReadable(game) ? localSession(game, store) : null;
 }
 
 export const forgetLocal = (store = savedGame): void => store.save(null);
+
+/** Earlier versions had other weathers. New ones take their place, so the game does not run out of them. */
+function replaceRetired(game: Game): void {
+  const retired = ['sun', 'wind', 'winter'];
+  const isRetired = (w: string | null) => w !== null && retired.includes(w);
+  const { deck, card } = game.weather!;
+  const played = game.events.flatMap((e) => (e.type === 'weather' ? [e.weather] : []));
+  if (![...deck, card, ...played].some(isRetired)) return;
+  const kept = deck.filter((w) => !isRetired(w));
+  const unused = CONFIG.weather.cards.filter((w) => !kept.includes(w) && !played.includes(w));
+  game.weather = { ...game.weather!, deck: [...unused, ...kept], card: isRetired(card) ? null : card };
+  game.events = game.events.filter((e) => e.type !== 'weather' || !isRetired(e.weather));
+}
 
 /** Whether this version understands a saved game: its shape, its cards and its weather. */
 function isReadable(game: Game): boolean {
@@ -54,7 +70,7 @@ function isReadable(game: Game): boolean {
       const same = known.get(c.id);
       return same?.type === c.type && (c.type !== 'tree' || (same.type === 'tree' && same.team === c.team && same.value === c.value));
     };
-    const weathers: Weather[] = [...CONFIG.weather.common, 'frost'];
+    const weathers: Weather[] = [...CONFIG.weather.cards];
     const { deck, card } = game.weather ?? { deck: [], card: null };
     const { forests } = computeResult(game.board);
     legalMoves(game);

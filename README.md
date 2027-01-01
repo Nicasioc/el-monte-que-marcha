@@ -21,8 +21,9 @@ counts its best forest, and the one with the most points wins. If they are equal
 
 ### Weather deck
 
-An optional variant: the weather changes every 3 turns and alters the cards. With wind, for example, fire also burns a
-neighbouring tree.
+An optional variant: the weather changes every 3 turns. Some weathers alter the cards while they last, like rain, which
+makes water worth 2, and others touch the trees on the table when they arrive, like hail. There are 9, and 7 come up in
+each game.
 
 ## Run it locally
 
