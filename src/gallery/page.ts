@@ -87,7 +87,7 @@ const HAND: [label: string, card: Card, selected: boolean, weather?: Weather][] 
   ['Pest with heat', action('pest'), false, 'heat'],
 ];
 
-/** Every tree in the game, on a board 11 wide. */
+/** More trees than a game has, on a board 11 wide. */
 const PLAN = [
   '. . . N3 N1 E2 . . . . .',
   'N2 N5 N4 N4 E5 E1 E3 E4 . . .',
@@ -124,7 +124,7 @@ export const boardBounds: Bounds = { x0: -1, y0: -1, x1: 11, y1: PLAN.length };
 export const page = (): string => `<h1>Card gallery</h1>
   <p>Every drawing at ${SIZES.join(', ')} pixels, made with the game’s own code.</p>
   ${section('trees', 'Trees', tiles(TEAMS.flatMap((team) =>
-    CONFIG.values.map((value) => tile(`${TEAM[team]} ${value}`, svg(cardArt(treeCard(team, value))))))))}
+    [...new Set(CONFIG.values)].map((value) => tile(`${TEAM[team]} ${value}`, svg(cardArt(treeCard(team, value))))))))}
   ${section('cards', 'Other cards', tiles([
     ...Object.entries(ACTIONS).map(([type, name]) => tile(name, svg(cardArt(action(type as ActionCard['type']))))),
     tile('Back', svg(cardBack)),

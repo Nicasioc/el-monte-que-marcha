@@ -1,5 +1,5 @@
 import { CONFIG, computeResult, createDeck, createGame, legalMoves, play, viewFor } from '../rules/index.ts';
-import type { Card, Game, GameOptions, PlayerView, Weather, WinterCard } from '../rules/index.ts';
+import type { Card, Game, GameOptions, PlayerView, Weather } from '../rules/index.ts';
 import type { Session } from './session.ts';
 import { slot } from './storage.ts';
 import type { Slot } from './storage.ts';
@@ -47,9 +47,8 @@ export const forgetLocal = (store = savedGame): void => store.save(null);
 function isReadable(game: Game): boolean {
   try {
     const known = new Map(createDeck().map((c) => [c.id, c]));
-    const cards = [...game.players.flatMap((j) => j.hand), ...game.board.map((a) => a.card), ...game.deck];
-    const isKnown = (c: Card | WinterCard) => {
-      if (c.type === 'winter') return true;
+    const cards = [...game.players.flatMap((j) => [...j.hand, ...j.deck]), ...game.board.map((a) => a.card)];
+    const isKnown = (c: Card) => {
       const same = known.get(c.id);
       return same?.type === c.type && (c.type !== 'tree' || (same.type === 'tree' && same.team === c.team && same.value === c.value));
     };

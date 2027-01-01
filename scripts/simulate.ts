@@ -1,5 +1,5 @@
-// Simulates games to check the balance: node scripts/simulate.ts [games] [ownTrees|winter|weather]
-import { computeResult, createGame, legalMoves, play } from '../src/rules/index.ts';
+// Simulates games to check the balance: node scripts/simulate.ts [games] [winter] [weather]
+import { boardAfter, computeResult, createGame, legalMoves, play, viewFor } from '../src/rules/index.ts';
 import type { Move, Game } from '../src/rules/index.ts';
 
 type Strategy = (p: Game) => Move;
@@ -13,9 +13,9 @@ const greedy: Strategy = (p) => {
   const rival = team === 'native' ? 'exotic' : 'native';
   let bestMoves: Move[] = [];
   let max = -Infinity;
-  for (const j of legalMoves(p)) {
-    // With an empty deck the simulation cannot peek at the next card.
-    const { forests } = computeResult(play({ ...p, deck: [] }, p.turn, j).board);
+  const view = viewFor(p, p.turn);
+  for (const j of legalMoves(view)) {
+    const { forests } = computeResult(boardAfter(view, j));
     const diff = forests[team].points - forests[rival].points;
     if (diff > max) [max, bestMoves] = [diff, []];
     if (diff === max) bestMoves.push(j);
@@ -24,7 +24,7 @@ const greedy: Strategy = (p) => {
 };
 
 const total = Number(process.argv[2] ?? 300);
-const options = { ownTrees: process.argv[3] === 'ownTrees', winter: process.argv[3] === 'winter', weather: process.argv[3] === 'weather' };
+const options = { winter: process.argv.includes('winter'), weather: process.argv.includes('weather') };
 for (const [name, strategy] of [['random', randomly], ['greedy', greedy]] as const) {
   for (const count of [2, 4]) {
     const c = { native: 0, exotic: 0, tie: 0, first: 0, discards: 0, turns: 0, maxSide: 0, side: 0 };
@@ -36,7 +36,7 @@ for (const [name, strategy] of [['random', randomly], ['greedy', greedy]] as con
       c[g]++;
       if (g === opener) c.first++;
       c.discards += p.events.filter((e) => e.type === 'discarded').length;
-      c.turns += p.events.filter((e) => 'player' in e && e.type !== 'winter' && e.type !== 'hand-swap').length / count / total;
+      c.turns += p.events.filter((e) => 'player' in e).length / count / total;
       const span = (v: number[]) => Math.max(...v) - Math.min(...v) + 1;
       const side = Math.max(span(p.board.map((a) => a.x)), span(p.board.map((a) => a.y)));
       c.side += side / total;

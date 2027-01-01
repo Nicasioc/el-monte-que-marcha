@@ -7,7 +7,8 @@ strongest forest, and burns the other team's. The game is in Spanish.
 
 ## How to play
 
-Each player belongs to a team, natives or exotics, and keeps it secret. On your turn you draw a card and play one:
+Each player belongs to a team, natives or exotics, and has a deck with trees of that team and actions. Teammates face
+each other. On your turn you draw a card and play one:
 
 - **Tree** (worth 1 to 5): goes next to any tree on the table, not diagonally.
 - **Water:** a tree gains 1 point.
@@ -20,11 +21,11 @@ counts its best forest, and the one with the most points wins. If they are equal
 
 ### Variants
 
-- **Own trees:** players only get trees of their team, with 6 per team, and everyone knows who is on each side. The game is
-  shorter.
-- **Surprise ending:** the Winter card is hidden among the last 6 cards, and the game ends as soon as someone draws it.
-- **Weather deck:** the weather changes every 5 turns and alters the cards. With wind, for example, fire also burns a
-  neighbouring tree. The game ends when Winter arrives.
+- **Surprise ending:** Winter comes without warning after one of the last moves, and ends the game.
+- **Weather deck:** the weather changes every 3 turns and alters the cards. With wind, for example, fire also burns a
+  neighbouring tree. The game ends if Winter arrives.
+
+Both can be played together: the weather changes and Winter comes without warning.
 
 ## Run it locally
 

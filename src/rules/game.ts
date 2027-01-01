@@ -8,14 +8,14 @@ import type {
 
 export class InvalidMove extends Error {}
 
+/** Every card in the game, before sharing them out. */
 export function createDeck(): Card[] {
   const deck: Card[] = [];
   for (const team of TEAMS) {
-    for (const value of CONFIG.values) {
-      for (let copy = 1; copy <= CONFIG.copies; copy++) {
-        deck.push({ id: `${team}-${value}-${copy}`, type: 'tree', team, value });
-      }
-    }
+    CONFIG.values.forEach((value, i) => {
+      const copy = CONFIG.values.slice(0, i + 1).filter((v) => v === value).length;
+      deck.push({ id: `${team}-${value}-${copy}`, type: 'tree', team, value });
+    });
   }
   for (const type of ['water', 'pest', 'transplant', 'fire'] as const) {
     for (let n = 1; n <= CONFIG.actions[type]; n++) deck.push({ id: `${type}-${n}`, type });
@@ -23,11 +23,32 @@ export function createDeck(): Card[] {
   return deck;
 }
 
-/** Frost comes early and the ending later, so the game is never too short. */
-function createWeatherDeck(rng: number): { deck: Weather[]; rng: number } {
+/** Gives every player the same number of trees of their team and of actions: a starting hand, and a deck to draw from. */
+function deal(teams: Team[], rng: number): { shares: { hand: Card[]; deck: Card[] }[]; rng: number } {
+  const cards = createDeck();
+  rng = shuffle(cards, rng);
+  const actions = cards.filter((c) => c.type !== 'tree');
+  const trees = (team: Team) => cards.filter((c) => c.type === 'tree' && c.team === team);
+  const pools = { native: trees('native'), exotic: trees('exotic') };
+  const treesEach = (CONFIG.values.length * TEAMS.length) / teams.length;
+  const actionsEach = actions.length / teams.length;
+  const { startingHand } = CONFIG;
+  const shares = teams.map((team) => {
+    const ownTrees = pools[team].splice(0, treesEach);
+    const ownActions = actions.splice(0, actionsEach);
+    const hand = [...ownTrees.splice(0, startingHand.trees), ...ownActions.splice(0, startingHand.actions)];
+    const deck = [...ownTrees, ...ownActions];
+    rng = shuffle(deck, rng);
+    return { hand, deck };
+  });
+  return { shares, rng };
+}
+
+/** Frost comes early and the ending later, so the game is never too short. With the surprise ending, Winter is not here. */
+function createWeatherDeck(rng: number, withWinter: boolean): { deck: Weather[]; rng: number } {
   const order: Weather[] = [...CONFIG.weather.common];
   rng = shuffle(order, rng);
-  for (const card of ['frost', 'winter'] as const) {
+  for (const card of withWinter ? (['frost', 'winter'] as const) : (['frost'] as const)) {
     const [from, to] = CONFIG.weather[card];
     const r = nextRandom(rng);
     rng = r.state;
@@ -37,111 +58,47 @@ function createWeatherDeck(rng: number): { deck: Weather[]; rng: number } {
 }
 
 export function createGame(names: string[], seed: number, options: GameOptions = {}): Game {
-  if ([options.ownTrees, options.winter, options.weather].filter(Boolean).length > 1) {
-    throw new InvalidMove('Variants cannot be combined.');
-  }
   if (names.length !== 2 && names.length !== 4) {
     throw new InvalidMove('The game is for 2 or 4 players.');
   }
-  const deck = createDeck();
-  let rng = shuffle(deck, seed | 0);
-  // With 2 players there is one card per team, so they never end up on the same one.
-  let teams: Team[] = names.length === 2 ? [...TEAMS] : [...TEAMS, ...TEAMS];
-  rng = shuffle(teams, rng);
-  // When teams are known, teammates sit facing each other, so the two teams take turns.
-  if (options.ownTrees) teams = teams.map((_, i) => (i % 2 === 0 ? teams[0]! : TEAMS.find((e) => e !== teams[0])!));
-  const r = nextRandom(rng);
+  const first = nextRandom(seed | 0);
+  const opener = nextRandom(first.state);
+  // The teams alternate around the table, so with 4 players teammates sit facing each other.
+  const teams = names.map((_, i) => TEAMS[(i + Math.floor(first.value * 2)) % 2]!);
+  const { shares, rng } = deal(teams, opener.state);
 
   const p: Game = {
     phase: 'play',
-    players: names.map((name, i) => ({ name, team: teams[i]!, hand: [] })),
-    turn: Math.floor(r.value * names.length),
-    deck,
-    ownTrees: options.ownTrees ?? false,
-    winter: options.winter ?? false,
+    players: names.map((name, i) => ({ name, team: teams[i]!, ...shares[i]! })),
+    turn: Math.floor(opener.value * names.length),
+    winterIn: null,
     weather: null,
     board: [],
     events: [],
     result: null,
-    rng: r.state,
+    rng,
   };
-  if (p.ownTrees) stackOwnTrees(p);
-  const startingCount = p.winter ? CONFIG.startingCardsWithWinter[names.length]! : CONFIG.startingCards;
-  for (const j of p.players) j.hand = withoutWinter(takeCards(p, startingCount));
-  startTurn(p);
-  if (p.winter) {
-    const spot = nextRandom(p.rng);
-    p.rng = spot.state;
-    p.deck.splice(Math.floor(spot.value * CONFIG.lastCardsWithWinter), 0, { id: 'winter', type: 'winter' });
+  if (options.winter) {
+    const r = nextRandom(p.rng);
+    p.rng = r.state;
+    p.winterIn = cardsLeft(p) - 1 - Math.floor(r.value * CONFIG.winterMoves);
   }
   if (options.weather) {
-    const { deck: cards, rng: after } = createWeatherDeck(p.rng);
+    const { deck: cards, rng: after } = createWeatherDeck(p.rng, !options.winter);
     p.rng = after;
     p.weather = { deck: cards, card: null, turnsLeft: CONFIG.weather.turns };
   }
+  startTurn(p);
   return p;
 }
 
-/**
- * Gives each player their share, trees of their team and as many actions as the rest, by ordering the deck. Turns always
- * alternate and take one card each, so every card reaches its owner. Nothing may draw out of turn or shuffle it again:
- * that is why the starting hands come with trees.
- */
-function stackOwnTrees(p: Game): void {
-  const { values, startingTrees } = CONFIG.ownTrees;
-  const count = p.players.length;
-  const actions = p.deck.filter((c) => c.type !== 'tree');
-  const actionsEach = actions.length / count;
-  const trees = { native: [] as Card[], exotic: [] as Card[] };
-  for (const team of TEAMS) {
-    const all = p.deck.filter((c) => c.type === 'tree' && c.team === team);
-    for (const value of values) {
-      trees[team].push(...all.splice(all.findIndex((c) => c.type === 'tree' && c.value === value), 1) as Card[]);
-    }
-    p.rng = shuffle(trees[team], p.rng);
-  }
-  const shares = p.players.map(({ team }) => {
-    const own = trees[team].splice(0, (values.length * 2) / count);
-    const rest = actions.splice(0, actionsEach) as Card[];
-    const hand = [...own.splice(0, startingTrees), ...rest.splice(0, CONFIG.startingCards - startingTrees)];
-    const later = [...own, ...rest];
-    p.rng = shuffle(later, p.rng);
-    return { hand, later };
-  });
-  const order = shares.flatMap((s) => s.hand);
-  for (let i = 0; i < shares[0]!.later.length; i++) {
-    for (let k = 0; k < count; k++) order.push(shares[(p.turn + k) % count]!.later[i]!);
-  }
-  p.deck = order.reverse();
-}
+/** Cards nobody has played yet. Each move uses one, so these are also the moves left. */
+const cardsLeft = (p: Game) => p.players.reduce((n, j) => n + j.hand.length + j.deck.length, 0);
 
-/** Takes cards from the top of the deck, or as many as there are. */
-const takeCards = (p: Game, count: number) =>
-  p.deck.splice(Math.max(0, p.deck.length - count)).reverse();
-const withoutWinter = (cards: Game['deck']) => cards.filter((c) => c.type !== 'winter');
-
+/** Everyone has the same number of cards, so nobody is ever left without a turn. */
 function startTurn(p: Game): void {
-  const player = p.players[p.turn]!;
-  const [drawn] = takeCards(p, 1);
-  if (drawn?.type === 'winter') {
-    p.events.push({ type: 'winter', player: p.turn });
-    endGame(p);
-    return;
-  }
-  if (drawn) player.hand.push(drawn);
-  // Once the deck is empty some players may have no cards: skip them.
-  if (player.hand.length === 0) {
-    passTurn(p);
-    return;
-  }
-  // The opener needs a tree: without one, they swap their hand.
-  while (p.board.length === 0 && !player.hand.some((c) => c.type === 'tree')) {
-    const count = player.hand.length;
-    p.deck.push(...player.hand);
-    p.rng = shuffle(p.deck, p.rng);
-    player.hand = withoutWinter(takeCards(p, count));
-    p.events.push({ type: 'hand-swap', player: p.turn });
-  }
+  const { hand, deck } = p.players[p.turn]!;
+  hand.push(...deck.splice(-1));
 }
 
 function endGame(p: Game): void {
@@ -151,7 +108,12 @@ function endGame(p: Game): void {
 }
 
 function passTurn(p: Game): void {
-  if (p.deck.length === 0 && p.players.every((j) => j.hand.length === 0)) {
+  if (cardsLeft(p) === 0) {
+    endGame(p);
+    return;
+  }
+  if (p.winterIn !== null && --p.winterIn === 0) {
+    p.events.push({ type: 'winter' });
     endGame(p);
     return;
   }
@@ -168,16 +130,18 @@ function changeWeather(p: Game): void {
   c.turnsLeft = CONFIG.weather.turns;
   c.card = c.deck.pop()!;
   p.events.push({ type: 'weather', weather: c.card });
-  if (c.card === 'winter') {
-    endGame(p);
-  } else if (c.card === 'frost') {
-    // If the deck runs short, trees that cannot be replaced are kept: nobody loses turns.
-    for (const j of p.players) {
-      const replacements = takeCards(p, j.hand.filter((m) => m.type === 'tree').length) as Card[];
-      const leaving = j.hand.filter((m) => m.type === 'tree').slice(0, replacements.length);
-      j.hand = [...j.hand.filter((m) => !(leaving as Card[]).includes(m)), ...replacements];
-    }
-  }
+  if (c.card === 'winter') endGame(p);
+  else if (c.card === 'frost') p.players.forEach((_, i) => freeze(p, i));
+}
+
+/** Shuffles the trees in a hand back into that player's deck and draws as many cards. Nobody loses cards or turns. */
+function freeze(p: Game, player: number): void {
+  const j = p.players[player]!;
+  const trees = j.hand.filter((c) => c.type === 'tree');
+  j.hand = j.hand.filter((c) => c.type !== 'tree');
+  j.deck.push(...trees);
+  p.rng = shuffle(j.deck, p.rng);
+  if (trees.length > 0) j.hand.push(...j.deck.splice(-trees.length));
 }
 
 /** What a move needs to change the board: only what everyone can see. */
@@ -333,14 +297,9 @@ export function viewFor(p: Game, me: number): PlayerView {
     turn: p.turn,
     myTeam: own.team,
     myHand: own.hand,
-    players: p.players.map((j, i) => ({
-      name: j.name,
-      cards: j.hand.length,
-      team: i === me || p.ownTrees || p.phase === 'end' ? j.team : null,
-    })),
-    cardsInDeck: p.deck.length,
-    ownTrees: p.ownTrees ?? false,
-    winter: p.winter,
+    players: p.players.map((j) => ({ name: j.name, cards: j.hand.length, team: j.team })),
+    cardsInDeck: p.players.reduce((n, j) => n + j.deck.length, 0),
+    winter: p.winterIn !== null,
     weather: p.weather ? {
       card: p.weather.card,
       cardsInDeck: p.weather.deck.length,

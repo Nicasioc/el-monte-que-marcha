@@ -4,10 +4,8 @@ export const TEAMS: readonly Team[] = ['native', 'exotic'];
 export type TreeCard = { id: string; type: 'tree'; team: Team; value: number };
 export type ActionCard = { id: string; type: 'water' | 'pest' | 'transplant' | 'fire' };
 export type Card = TreeCard | ActionCard;
-/** Optional: ends the game as soon as someone draws it. It never reaches a hand. */
-export type WinterCard = { id: 'winter'; type: 'winter' };
 
-/** `frost` swaps the trees in every hand; `winter` ends the game. */
+/** `frost` swaps the trees in every hand once; `winter` ends the game. */
 export type Weather = 'sun' | 'rain' | 'drought' | 'heat' | 'wind' | 'mud' | 'frost' | 'winter';
 export type WeatherState = {
   /** The next card is the last one in the list. */
@@ -28,7 +26,8 @@ export type Tree = {
   burnt: boolean;
 };
 
-export type Player = { name: string; team: Team; hand: Card[] };
+/** Each player draws from a deck of their own. Its last card is the top one. */
+export type Player = { name: string; team: Team; hand: Card[]; deck: Card[] };
 
 export type Forest = { team: Team; trees: string[]; points: number };
 export type Result = {
@@ -42,8 +41,7 @@ export type GameEvent =
   | { type: 'fire'; player: number; tree: string; other?: string }
   | { type: 'transplant'; player: number; a: string; b: string }
   | { type: 'discarded'; player: number }
-  | { type: 'hand-swap'; player: number }
-  | { type: 'winter'; player: number }
+  | { type: 'winter' }
   | { type: 'weather'; weather: Weather }
   | { type: 'end' };
 
@@ -52,11 +50,8 @@ export type Game = {
   phase: 'play' | 'end';
   players: Player[];
   turn: number;
-  deck: (Card | WinterCard)[];
-  /** Whether each player only gets trees of their team, with the teams in plain sight. Missing in older saves. */
-  ownTrees?: boolean;
-  /** Whether the Winter card is in play. */
-  winter: boolean;
+  /** Optional: moves left until the surprise ending. Secret. */
+  winterIn: number | null;
   /** Optional: the weather deck. */
   weather: WeatherState | null;
   board: Tree[];
@@ -65,8 +60,8 @@ export type Game = {
   rng: number;
 };
 
-/** The variants. They cannot be combined. */
-export type GameOptions = { ownTrees?: boolean; winter?: boolean; weather?: boolean };
+/** The variants. With both, Winter only comes as the surprise ending. */
+export type GameOptions = { winter?: boolean; weather?: boolean };
 
 export type Move =
   | { type: 'tree'; card: string; x: number; y: number }
@@ -77,16 +72,17 @@ export type Move =
   /** Only legal when no card in hand can be played. */
   | { type: 'discard'; card: string };
 
-/** What one player can see: no other hands and no deck order. Other teams, only at the end or with `ownTrees`. */
+/** What one player can see: no other hands, no deck order and no clue of when Winter comes. */
 export type PlayerView = {
   me: number;
   phase: Game['phase'];
   turn: number;
   myTeam: Team;
   myHand: Card[];
-  players: { name: string; cards: number; team: Team | null }[];
+  players: { name: string; cards: number; team: Team }[];
+  /** Cards still to be drawn, adding up everyone's decks. */
   cardsInDeck: number;
-  ownTrees: boolean;
+  /** Whether the surprise ending is on. */
   winter: boolean;
   weather: { card: Weather | null; cardsInDeck: number; turnsLeft: number } | null;
   board: Tree[];

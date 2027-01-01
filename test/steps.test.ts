@@ -5,7 +5,7 @@ import type { GameOptions } from '../src/rules/index.ts';
 import { startLocal } from '../src/session/local.ts';
 import { stepsBetween } from '../src/web/steps.ts';
 
-const VARIANTS: GameOptions[] = [{}, { ownTrees: true }, { winter: true }, { weather: true }];
+const VARIANTS: GameOptions[] = [{}, { winter: true }, { weather: true }, { winter: true, weather: true }];
 
 test('every move is told one thing at a time, in order, and ends in the real view', async () => {
   const kinds = new Set<string>();
@@ -24,7 +24,7 @@ test('every move is told one thing at a time, in order, and ends in the real vie
           assert.deepEqual(v.events.at(-1), event);
           assert.equal(v.phase, 'play');
           assert.equal(v.turn, view.turn, 'it is still the turn of whoever played');
-          assert.ok(!v.result && v.players.every((j) => !j.team || options.ownTrees), 'the ending is not given away');
+          assert.ok(!v.result, 'the ending is not given away');
           if (event.type !== 'weather') assert.deepEqual(v.weather, view.weather);
         }
         kinds.add(steps.map((s) => s.event.type).slice(1).join('+'));
