@@ -12,7 +12,7 @@ export type Caption = { name: string; effect: string };
 
 /** Milliseconds. Skipping a scene jumps to its end. */
 const TIME = {
-  fromHand: 420, fromName: 560, walk: 1250, spread: 420, 
+  fromHand: 420, fromName: 560, walk: 1250, spread: 420,
   still: 800, turnOver: 420, read: 1300, stow: 320, forest: 420,
 };
 

@@ -120,7 +120,6 @@ header { background: var(--deep); }
 .cards .disabled svg > * { opacity: .4; }
 .action { min-height: 46px; display: grid; align-items: center; text-align: center; }
 
-
 /* Home */
 .home { min-height: 100%; display: grid; grid-template-rows: minmax(120px, 1fr) auto; }
 .cover { position: relative; overflow: hidden; }
