@@ -7,8 +7,13 @@ export const CONFIG = {
   values: [1, 2, 3, 3, 4, 5],
   /** Shared out among all players, so there has to be a multiple of 4. */
   actions: { water: 3, pest: 3, transplant: 4, fire: 2 },
-  /** Every starting hand has these. They always include a tree, so whoever opens can plant. */
+  /** With 4 players, every starting hand has these. They always include a tree, so whoever opens can plant. */
   startingHand: { trees: 2, actions: 1 },
+  /**
+   * With 2 players every turn has two cards, except the first and the last one. Whoever plays second starts with more
+   * cards in hand, to make up for not opening or closing. Everyone still plays the same number of cards.
+   */
+  duel: { plays: 2, openerHand: { trees: 2, actions: 2 }, secondHand: { trees: 3, actions: 3 } },
   weather: {
     /** One card of each. There are more than the changes in a game, so some never come up. */
     cards: ['rain', 'drought', 'heat', 'mud', 'spring', 'frost', 'hail', 'dew', 'regrowth'] as const,

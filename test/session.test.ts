@@ -127,7 +127,7 @@ test('a saved game that cannot be read is ignored', () => {
   const good = createGame(names(2), 1);
   const broken: unknown[] = [
     null, 7, 'x', [], {}, { ...good, players: undefined }, { ...good, turn: 9 }, { ...good, events: undefined },
-    { ...good, phase: 'jugar' }, { ...good, phase: 'end' }, { ...good, board: [{ x: 0, y: 0 }] },
+    { ...good, playsLeft: 0 }, { ...good, phase: 'jugar' }, { ...good, phase: 'end' }, { ...good, board: [{ x: 0, y: 0 }] },
     { ...good, players: good.players.map((j) => ({ ...j, deck: [{ id: 'flood-1', type: 'flood' }] })) },
     // From before each player had a deck.
     { ...good, deck: [], winter: false, players: good.players.map(({ name, team, hand }) => ({ name, team, hand })) }, { ...good, weather: { ...good.weather, card: 'flood' } },
@@ -157,6 +157,18 @@ test('slots share one key, keep each other and survive a full or missing storage
   Object.defineProperty(globalThis, 'localStorage', { get() { throw new Error('blocked'); }, configurable: true });
   assert.equal(settings.load(), null);
   settings.save({ count: 2 });
+});
+
+test('a 2-player game saved when turns had one card goes on that way', async () => {
+  const { playsLeft: _, ...saved } = createGame(names(2), 5);
+  const session = resumeLocal(memory(JSON.stringify(saved)))!;
+  const turns: number[] = [];
+  for (let step = 0; session.view().phase !== 'end'; step++) {
+    assert.equal(session.view().playsLeft, null);
+    turns.push(session.view().turn);
+    await session.play(pick(session.view(), step * 7));
+  }
+  assert.deepEqual(turns, Array.from({ length: 24 }, (_, i) => (saved.turn + i) % 2));
 });
 
 test('a game saved with weathers that no longer exist can be finished', async () => {

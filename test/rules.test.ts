@@ -41,7 +41,7 @@ test('deal: everyone gets only trees of their team, in equal shares, and teams a
       const p = createGame(Array.from({ length: count }, (_, i) => `J${i}`), seed);
       p.players.forEach((j, i) => {
         assert.notEqual(j.team, p.players[(i + 1) % count]!.team);
-        assert.equal(j.hand.length, i === p.turn ? 4 : 3);
+        assert.equal(j.hand.length, count === 4 ? (i === p.turn ? 4 : 3) : i === p.turn ? 5 : 6);
         assert.ok(j.hand.filter((c) => c.type === 'tree').length >= 2);
         const all = [...j.hand, ...j.deck];
         assert.equal(all.length, 24 / count);
@@ -54,6 +54,23 @@ test('deal: everyone gets only trees of their team, in equal shares, and teams a
     }
   }
   assert.equal(openers.size, 2 * 2 + 4 * 2, 'any seat and team can open');
+});
+
+test('with 2 players a turn draws two cards and plays two, and the hands run out together', () => {
+  let p = createGame(['Ana', 'Beto'], 3);
+  const sizes: number[] = [];
+  while (p.phase !== 'end') {
+    sizes.push(p.players[p.turn]!.hand.length);
+    const before = p.players[p.turn]!.hand.map((c) => c.id);
+    const second = p.playsLeft === 1;
+    const { turn } = p;
+    p = play(p, turn, legalMoves(p)[0]!);
+    if (!second) {
+      assert.equal(p.turn, turn);
+      assert.ok(p.players[turn]!.hand.every((c) => before.includes(c.id)), 'nothing is drawn between the two cards');
+    }
+  }
+  assert.deepEqual(sizes, [5, 8, 7, 6, 5, 8, 7, 6, 5, 8, 7, 6, 5, 6, 5, 5, 4, 4, 3, 3, 2, 2, 1, 1]);
 });
 
 test('the game is only for 2 or 4 players', () => {
@@ -209,9 +226,10 @@ test('turns always alternate and the weather changes every 3, 7 times in a game'
         const o = legalMoves(p);
         p = play(p, p.turn, o[(s * 31 + step * 17) % o.length]!);
       }
-      assert.deepEqual(turns, turns.map((_, i) => (opener + i) % count), 'nobody is skipped or repeated');
+      const turnOf = (i: number) => (count === 2 ? Math.ceil(i / 2) : i);
+      assert.deepEqual(turns, turns.map((_, i) => (opener + turnOf(i)) % count), 'turns alternate, with 1, 2, 2... and 1 cards for 2 players');
       const weathers = p.events.flatMap((e) => (e.type === 'weather' ? [e.weather] : []));
-      assert.deepEqual(weathers, order.slice(0, 7));
+      assert.deepEqual(weathers, order.slice(0, count === 2 ? 4 : 7));
       assert.equal(turns.length, 24);
       assert.ok(p.result);
     }

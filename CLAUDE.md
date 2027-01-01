@@ -22,6 +22,11 @@ npm run screenshots # the card gallery on a phone and on a computer, in screensh
 - After touching a drawing, run `npm run screenshots`, look at them and fix what is hard to read before showing them.
   They need Chromium: `npx playwright-core install chromium`, or an existing one in `CHROMIUM_PATH`.
 
+## Balance
+
+`npm run simulate` takes the best immediate move and never looks ahead, so it does not show how much it is worth to play
+last. Before changing a rule for its balance, check it with a player that looks ahead.
+
 ## Layout
 
 - `src/rules`: the rules, with no screen code. `play` takes a game and returns a new one without changing the original.
@@ -41,7 +46,10 @@ npm run screenshots # the card gallery on a phone and on a computer, in screensh
 ## Rules that are easy to get wrong
 
 - Players only get trees of their team. Each one has a deck of their own, all with the same number of trees and actions, so
-  everyone gets the same number of turns and nobody plays twice in a row. Nothing may change how many cards someone has.
+  everyone plays the same number of cards and turns always alternate. Nothing may change how many cards someone has.
+- With 2 players turns have two cards, except the first and the last one, and whoever plays second starts with a larger
+  hand and a smaller deck. `Game.playsLeft` is only there in those games: one without it was saved by an earlier version
+  and goes on with one card per turn.
 - Teams are in plain sight and alternate around the table.
 - Starting hands always include trees, so the opener can plant.
 - Tokens travel with a transplanted tree and have no effect on a burnt one.
@@ -50,5 +58,5 @@ npm run screenshots # the card gallery on a phone and on a computer, in screensh
 - A saved game outlives the version that wrote it. If the shape of `Game` changes, keep old saves readable;
   `resumeLocal` drops the ones that are not.
 - **Weather deck:** always part of the game; only games saved by earlier versions can lack it. It has 9 cards, one
-  every 3 turns, so 7 come up. Hail, dew and regrowth change the board when they arrive, after the move: their event
-  keeps the trees as they were, and `steps.ts` uses them to show the move on its own first.
+  every 3 turns, so 7 come up with 4 players and 4 with 2. Hail, dew and regrowth change the board when they arrive,
+  after the move: their event keeps the trees as they were, and `steps.ts` uses them to show the move on its own first.

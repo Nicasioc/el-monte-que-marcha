@@ -3,9 +3,9 @@ import '@fontsource/archivo/latin-400.css';
 import '@fontsource/archivo/latin-600.css';
 import './style.css';
 import {
-  InvalidMove, TEAMS, computeResult, legalMoves, boardAfter, freeSpots, areNeighbours, lastMoveEvents,
+  CONFIG, InvalidMove, TEAMS, computeResult, legalMoves, boardAfter, freeSpots, areNeighbours, lastMoveEvents,
 } from '../rules/index.ts';
-import type { Tree, Weather, Team, GameEvent, Move, PlayerView } from '../rules/index.ts';
+import type { Card, Tree, Weather, Team, GameEvent, Move, PlayerView } from '../rules/index.ts';
 import { forgetLocal, resumeLocal, startLocal } from '../session/local.ts';
 import type { Session } from '../session/session.ts';
 import { slot } from '../session/storage.ts';
@@ -253,7 +253,7 @@ function draw() {
   stage.clear();
   const after = proposal ? boardAfter(v, proposal) : v.board;
   app.querySelector('header')!.innerHTML = header(v, after);
-  app.querySelector('.notice')!.textContent = lastMoveEvents(v.events).map((e) => narrate(e, v)).filter(Boolean).join(' ');
+  app.querySelector('.notice')!.textContent = news(v).map((e) => narrate(e, v)).filter(Boolean).join(' ');
   app.querySelector('.hand')!.innerHTML = panel(v);
   // Until it is confirmed, a move is only marked: the trees stay as they are.
   drawBoard(v, proposal?.type === 'tree' ? after : v.board, proposal ? planMarks(proposal, v.board, after) : '');
@@ -261,6 +261,9 @@ function draw() {
 
 /** Each move uses one card. */
 const movesLeft = (v: PlayerView) => v.players.reduce((n, j) => n + j.cards, v.cardsInDeck);
+/** Turns left, counting this one. */
+const turnsToGo = (v: PlayerView) =>
+  v.playsLeft === null ? movesLeft(v) : 1 + Math.ceil((movesLeft(v) - v.playsLeft) / CONFIG.duel.plays);
 
 /** Whoever is marked as playing: while a move is being shown, the player who made it. */
 function activePlayer(v: PlayerView): number {
@@ -284,8 +287,17 @@ function header(v: PlayerView, trees: Tree[]): string {
 function weatherBar(v: PlayerView, { card: c, turnsLeft }: NonNullable<PlayerView['weather']>): string {
   const [name, effect] = c ? WEATHER[c] : ['Sin clima', 'Por ahora no cambia nada.'];
   const turns = turnsLeft === 1 ? 'Cambia después de este turno' : `Cambia en ${turnsLeft} turnos`;
-  const when = v.phase === 'end' ? '' : movesLeft(v) <= turnsLeft ? 'Queda hasta el final.' : `${turns}.`;
+  const when = v.phase === 'end' ? '' : turnsToGo(v) <= turnsLeft ? 'Queda hasta el final.' : `${turns}.`;
   return `<div class="weather">${svg(c ? weatherArt(c) : cardBack)}<p><b>${name}.</b> ${effect} <span>${when}</span></p></div>`;
+}
+
+/** The last move, with the one before it if they were the two cards of the same turn: the other player has to know both. */
+function news(v: PlayerView): GameEvent[] {
+  const last = lastMoveEvents(v.events);
+  const [move] = last;
+  const previous = v.events.at(-last.length - 1);
+  const sameTurn = v.playsLeft !== null && move && previous && 'player' in move && 'player' in previous && move.player === previous.player;
+  return sameTurn ? [previous, ...last] : last;
 }
 
 function narrate(e: GameEvent, v: PlayerView): string {
@@ -325,10 +337,25 @@ function panel(v: PlayerView): string {
       <div class="buttons"><button class="primary" data-action="reveal">Ver mis cartas</button></div>`;
   }
   return `<div class="turn"><h2>${name}</h2><p class="team ${v.myTeam}">Sos de las ${TEAM_NAME[v.myTeam]}</p></div>
-    <div class="cards" style="--n:${Math.max(4, v.myHand.length)}">${v.myHand.map((c) => handCard(c, c.id === card, v.weather?.card)).join('')}</div>
+    <div class="cards" style="--n:${v.myHand.length > 4 ? 5 : 4}">${inOrder(v).map((c) => handCard(c, c.id === card, v.weather?.card)).join('')}</div>
     <div class="action">${proposal
       ? `<button class="primary" data-action="confirm">${proposal.type === 'fire' && proposal.other ? 'Quemar los dos' : MOVE_LABEL[proposal.type]}</button>`
       : `<p>${busy ? 'Tocá la mesa para adelantar.' : hint(v)}</p>`}</div>`;
+}
+
+/** With 2 players hands are larger: trees go first, from the weakest to the strongest, and then the actions. */
+function inOrder(v: PlayerView): Card[] {
+  if (v.playsLeft === null) return v.myHand;
+  const place = (c: Card) => (c.type === 'tree' ? c.value : 10 + ['water', 'pest', 'transplant', 'fire'].indexOf(c.type));
+  return v.myHand.toSorted((a, b) => place(a) - place(b));
+}
+
+/** What to do before choosing a card: with 2 players it says how many are left in this turn. */
+function askForCard(v: PlayerView): string {
+  if (v.playsLeft === null) return 'Elegí una carta para jugar.';
+  if (v.playsLeft > 1) return 'Jugás dos cartas. Elegí la primera.';
+  const [last] = lastMoveEvents(v.events);
+  return last && 'player' in last && last.player === v.turn ? 'Ahora elegí la segunda.' : 'En este turno jugás una sola carta.';
 }
 
 const MOVE_LABEL: Record<Move['type'], string> = {
@@ -339,7 +366,7 @@ const MOVE_LABEL: Record<Move['type'], string> = {
 function hint(v: PlayerView): string {
   const c = v.myHand.find((m) => m.id === card);
   switch (c?.type) {
-    case undefined: return 'Elegí una carta para jugar.';
+    case undefined: return askForCard(v);
     case 'tree': return 'Tocá un lugar libre en la mesa.';
     case 'water': return v.weather?.card === 'drought' ? 'Con sequía el riego no suma. Podés jugarlo igual o elegir otra carta.' : 'Tocá el árbol que querés regar.';
     case 'pest': return 'Tocá el árbol que querés debilitar.';

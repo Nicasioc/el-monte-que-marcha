@@ -159,6 +159,15 @@ dialog form { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
   .hand { min-height: 0; padding-top: 8px; gap: 6px; }
   .cards { max-width: 330px; }
 }
+/* Hands of more than five cards take two lines, so a short or narrow phone needs them tighter to leave room for the board. */
+@media (max-width: 380px) {
+  .cards { gap: 6px; }
+  .cards button { font-size: 12px; }
+}
+@media (max-height: 740px) {
+  .hand:has(.cards :nth-child(6)) { min-height: 0; padding-block: 8px; gap: 6px; }
+  .hand:has(.cards :nth-child(6)) .cards svg { margin-bottom: 0; }
+}
 /* A phone lying on its side: the board on the left, the rest in a column on the right. */
 @media (orientation: landscape) and (max-height: 540px) {
   .home { grid-template: 100% / 1fr 1fr; }

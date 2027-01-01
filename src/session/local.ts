@@ -76,6 +76,7 @@ function isReadable(game: Game): boolean {
     viewFor(game, game.turn);
     return Array.isArray(game.events)
       && cards.every(isKnown)
+      && (game.playsLeft === undefined || game.playsLeft > 0)
       && [...deck, ...(card ? [card] : [])].every((w) => weathers.includes(w))
       && Number.isFinite(forests.native.points + forests.exotic.points)
       && (game.phase === 'play' || (game.phase === 'end' && !!game.result));

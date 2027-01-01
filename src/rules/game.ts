@@ -24,7 +24,7 @@ export function createDeck(): Card[] {
 }
 
 /** Gives every player the same number of trees of their team and of actions: a starting hand, and a deck to draw from. */
-function deal(teams: Team[], rng: number): { shares: { hand: Card[]; deck: Card[] }[]; rng: number } {
+function deal(teams: Team[], opener: number, rng: number): { shares: { hand: Card[]; deck: Card[] }[]; rng: number } {
   const cards = createDeck();
   rng = shuffle(cards, rng);
   const actions = cards.filter((c) => c.type !== 'tree');
@@ -32,8 +32,9 @@ function deal(teams: Team[], rng: number): { shares: { hand: Card[]; deck: Card[
   const pools = { native: trees('native'), exotic: trees('exotic') };
   const treesEach = (CONFIG.values.length * TEAMS.length) / teams.length;
   const actionsEach = actions.length / teams.length;
-  const { startingHand } = CONFIG;
-  const shares = teams.map((team) => {
+  const shares = teams.map((team, i) => {
+    const { openerHand, secondHand } = CONFIG.duel;
+    const startingHand = teams.length === 4 ? CONFIG.startingHand : i === opener ? openerHand : secondHand;
     const ownTrees = pools[team].splice(0, treesEach);
     const ownActions = actions.splice(0, actionsEach);
     const hand = [...ownTrees.splice(0, startingHand.trees), ...ownActions.splice(0, startingHand.actions)];
@@ -49,16 +50,18 @@ export function createGame(names: string[], seed: number): Game {
     throw new InvalidMove('The game is for 2 or 4 players.');
   }
   const first = nextRandom(seed | 0);
-  const opener = nextRandom(first.state);
+  const second = nextRandom(first.state);
+  const opener = Math.floor(second.value * names.length);
   // The teams alternate around the table, so with 4 players teammates sit facing each other.
   const teams = names.map((_, i) => TEAMS[(i + Math.floor(first.value * 2)) % 2]!);
-  const { shares, rng } = deal(teams, opener.state);
+  const { shares, rng } = deal(teams, opener, second.state);
 
   const weathers: Weather[] = [...CONFIG.weather.cards];
   const p: Game = {
     phase: 'play',
     players: names.map((name, i) => ({ name, team: teams[i]!, ...shares[i]! })),
-    turn: Math.floor(opener.value * names.length),
+    turn: opener,
+    ...(names.length === 2 && { playsLeft: 1 }),
     weather: { deck: weathers, card: null, turnsLeft: CONFIG.weather.turns },
     board: [],
     events: [],
@@ -72,10 +75,10 @@ export function createGame(names: string[], seed: number): Game {
 /** Cards nobody has played yet. Each move uses one, so these are also the moves left. */
 const cardsLeft = (p: Game) => p.players.reduce((n, j) => n + j.hand.length + j.deck.length, 0);
 
-/** Everyone has the same number of cards, so nobody is ever left without a turn. */
+/** Draws as many cards as the turn has. Everyone has the same number in all, so nobody is ever left without a turn. */
 function startTurn(p: Game): void {
   const { hand, deck } = p.players[p.turn]!;
-  hand.push(...deck.splice(-1));
+  hand.push(...deck.splice(-(p.playsLeft ?? 1)).reverse());
 }
 
 function endGame(p: Game): void {
@@ -88,6 +91,10 @@ function passTurn(p: Game): void {
   if (cardsLeft(p) === 0) {
     endGame(p);
     return;
+  }
+  if (p.playsLeft !== undefined) {
+    if (--p.playsLeft > 0) return;
+    p.playsLeft = Math.min(CONFIG.duel.plays, cardsLeft(p));
   }
   p.turn = (p.turn + 1) % p.players.length;
   if (p.weather && --p.weather.turnsLeft === 0) changeWeather(p);
@@ -273,6 +280,7 @@ export function viewFor(p: Game, me: number): PlayerView {
     myHand: own.hand,
     players: p.players.map((j) => ({ name: j.name, cards: j.hand.length, team: j.team })),
     cardsInDeck: p.players.reduce((n, j) => n + j.deck.length, 0),
+    playsLeft: p.playsLeft ?? null,
     weather: p.weather ? {
       card: p.weather.card,
       cardsInDeck: p.weather.deck.length,

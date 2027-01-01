@@ -55,6 +55,11 @@ export type Game = {
   phase: 'play' | 'end';
   players: Player[];
   turn: number;
+  /**
+   * Cards still to be played in this turn, only with 2 players. Games saved by earlier versions do not have it, and go
+   * on with one card per turn.
+   */
+  playsLeft?: number;
   /** Empty only in games saved by earlier versions, which could be played without weather. */
   weather: WeatherState | null;
   board: Tree[];
@@ -82,6 +87,8 @@ export type PlayerView = {
   players: { name: string; cards: number; team: Team }[];
   /** Cards still to be drawn, adding up everyone's decks. */
   cardsInDeck: number;
+  /** Cards still to be played in this turn, or null where every turn has one. */
+  playsLeft: number | null;
   weather: { card: Weather | null; cardsInDeck: number; turnsLeft: number } | null;
   board: Tree[];
   events: GameEvent[];
