@@ -88,6 +88,10 @@ header { background: var(--deep); }
 .chip text { fill: #fff; font-family: "Baloo 2", "Arial Rounded MT Bold", system-ui, sans-serif; font-weight: 800; text-anchor: middle; }
 .chip.water :not(text) { fill: #1f6fb2; }
 .chip.pest :not(text) { fill: #7b3a8c; }
+.chip.transplant circle { fill: #8a5a2b; }
+.chip.transplant path { fill: none; stroke: #fff; stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; }
+.plan { pointer-events: none; }
+.planned > use { opacity: .6; }
 .chip.total rect { fill: #fff; stroke: var(--ink); }
 .chip.total text { fill: var(--ink); }
 .spot { cursor: pointer; }
@@ -112,7 +116,6 @@ header { background: var(--deep); }
 .cards [aria-pressed=true] { color: #fff; font-weight: 600; }
 .cards [aria-pressed=true] svg { box-shadow: 0 0 0 3px var(--deep), 0 0 0 7px #fff; }
 .cards .disabled svg > * { opacity: .4; }
-.cards .away svg { opacity: .25; }
 .action { min-height: 46px; display: grid; align-items: center; text-align: center; }
 
 .arrival { display: flex; gap: 12px; align-items: center; }

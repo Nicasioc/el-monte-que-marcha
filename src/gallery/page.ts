@@ -4,7 +4,7 @@
  */
 import { CONFIG, TEAMS, freeSpots } from '../rules/index.ts';
 import type { ActionCard, Card, Team, Tree, TreeCard, Weather } from '../rules/index.ts';
-import { boardSpot, boardTree, cardArt, cardBack, handCard, svg, teamCardArt, weatherArt } from '../web/cards.ts';
+import { boardSpot, boardTree, cardArt, cardBack, handCard, planMark, svg, teamCardArt, weatherArt } from '../web/cards.ts';
 import type { TreeState } from '../web/cards.ts';
 import type { Bounds } from '../web/board.ts';
 
@@ -52,6 +52,7 @@ const TOKENS: [label: string, tree: Tree][] = [
 ];
 
 const tokens = { waterings: 2, pests: 1 };
+const HERE = { x: 0, y: 0 };
 const BOARD: [label: string, tree: Tree, state: TreeState][] = [
   ['Available to tap', tree('native', 2), { eligible: true }],
   ['Available to tap', tree('exotic', 2), { eligible: true }],
@@ -61,16 +62,24 @@ const BOARD: [label: string, tree: Tree, state: TreeState][] = [
   ['Selected', tree('exotic', 2), { chosen: true }],
   ['Selected, with tokens', tree('native', 4, tokens), { eligible: true, chosen: true }],
   ['Selected, burnt', tree('exotic', 4, { burnt: true }), { eligible: true, chosen: true }],
+  ['About to be planted', tree('native', 3), { chosen: true, planned: true }],
+  ['About to be planted', tree('exotic', 3), { chosen: true, planned: true }],
   ['Faded at the end', tree('native', 4), { faded: true }],
   ['Faded at the end', tree('exotic', 4), { faded: true }],
   ['Faded, with tokens', tree('native', 4, tokens), { faded: true }],
   ['Faded, burnt', tree('exotic', 4, { burnt: true }), { faded: true }],
 ];
 
-const HAND: [label: string, card: Card, selected: boolean, weather?: Weather, away?: boolean][] = [
+const PLANS: [label: string, tree: Tree, mark: string][] = [
+  ['About to be watered', tree('native', 4, tokens), planMark('water', HERE, HERE, '+1')],
+  ['About to get a pest', tree('exotic', 4, tokens), planMark('pest', HERE, HERE, '−1')],
+  ['About to burn', tree('native', 5), planMark('fire', HERE)],
+  ['About to move', tree('exotic', 5), planMark('transplant', HERE)],
+];
+
+const HAND: [label: string, card: Card, selected: boolean, weather?: Weather][] = [
   ['In the hand', treeCard('native', 3), false],
   ['Selected', treeCard('exotic', 3), true],
-  ['Being tried on the board', treeCard('exotic', 3), true, undefined, true],
   ['Water, no effect in drought', action('water'), false, 'drought'],
   ['The same, selected', action('water'), true, 'drought'],
   ['Transplant, no effect in mud', action('transplant'), false, 'mud'],
@@ -126,9 +135,10 @@ export const page = (): string => `<h1>Card gallery</h1>
   ${section('tokens', 'Trees with tokens and burnt', tiles(TOKENS.map(([label, a]) => tile(label, svg(boardTree(a))))))}
   ${section('board-states', 'Trees during play', tiles([
     ...BOARD.map(([label, a, state]) => tile(label, svg(boardTree(a, state)))),
+    ...PLANS.map(([label, a, mark]) => tile(label, svg(boardTree(a, { eligible: true, chosen: true }) + mark))),
     tile('Free spot', svg(boardSpot({ x: 0, y: 0 }))),
   ], 'framed'))}
-  ${section('hand-states', 'Cards in the hand', tiles(HAND.map(([label, c, selected, weather, away]) =>
-    tile(label, `<div class="cards" style="--n:1">${handCard(c, selected, weather, away)}</div>`)), 'wide'))}
+  ${section('hand-states', 'Cards in the hand', tiles(HAND.map(([label, c, selected, weather]) =>
+    tile(label, `<div class="cards" style="--n:1">${handCard(c, selected, weather)}</div>`)), 'wide'))}
   ${section('boards', 'A board 11 trees wide, seen whole', Object.entries(boards).map(([name, { label }]) =>
     `<div class="field" data-board="${name}"><p class="notice">${label}</p></div>`).join(''))}`;
