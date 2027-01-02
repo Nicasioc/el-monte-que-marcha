@@ -112,12 +112,3 @@ Running the workflow by hand on another branch publishes its server too, and the
   ran out, and the logs of the function `play`. A `SyntaxError` or a `TypeError` there can come from a message that made no
   sense, which the tests also send.
 - **Go back to an earlier version:** revert the pull request. Everything is published again.
-
-## Set it up again from nothing
-
-1. Create a project in Neon, in a region with Functions.
-2. In its **Integrations**, connect GitHub with this repository. That creates `NEON_API_KEY`.
-3. Put the id of the project in the workflow.
-4. Run the workflow. The address of the function is in the output of the job `server`. Its test fails this first time,
-   because it still uses the old address.
-5. Put that address in `.env.production`, starting with `wss://`, and merge.
