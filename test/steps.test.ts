@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { boardAfter, lastMoveEvents, legalMoves } from '../src/rules/index.ts';
+import { boardAfter, createGame, lastMoveEvents, legalMoves, play, viewFor } from '../src/rules/index.ts';
 import { startLocal } from '../src/session/local.ts';
-import { stepsBetween } from '../src/web/steps.ts';
+import { sinceLastTurn, stepsBetween } from '../src/web/steps.ts';
 
 test('every move is told one thing at a time, in order, and ends in the real view', async () => {
   const kinds = new Set<string>();
@@ -44,4 +44,16 @@ test('a view that is not one move later is only shown', async () => {
   assert.equal(stepsBetween(views[0]!, views[2]!), null);
   assert.equal(stepsBetween(views[1]!, views[1]!), null);
   assert.equal(stepsBetween(views[2]!, views[0]!), null);
+});
+
+test('a player is told everything since they last played, and nothing from before', () => {
+  let game = createGame(['Ana', 'Beto', 'Caro', 'Dani'], 7);
+  assert.deepEqual(sinceLastTurn(viewFor(game, game.turn)), []);
+  for (let i = 0; i < 6; i++) game = play(game, game.turn, legalMoves(game)[0]!);
+  const view = viewFor(game, game.turn);
+  const told = sinceLastTurn(view);
+  const players = told.flatMap((e) => ('player' in e ? [e.player] : []));
+  assert.equal(players.length, 3);
+  assert.ok(!players.includes(view.me));
+  assert.deepEqual(told, view.events.slice(-told.length));
 });

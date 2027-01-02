@@ -4,6 +4,12 @@ import type { GameEvent, PlayerView } from '../rules/index.ts';
 /** One thing that happened and how the game looked right after it, before anything it caused. */
 export type Step = { event: GameEvent; view: PlayerView };
 
+/** What happened since the player who is looking last played, which they may not have seen. */
+export function sinceLastTurn(v: PlayerView): GameEvent[] {
+  const mine = v.events.findLastIndex((e) => 'player' in e && e.player === v.me);
+  return v.events.slice(mine + 1).filter((e) => e.type !== 'end');
+}
+
 /**
  * Splits what one move caused, so each thing can be shown on its own. The last step is always `after`.
  * Returns null when `after` does not come exactly one move later: then there is nothing to tell apart, only to show.

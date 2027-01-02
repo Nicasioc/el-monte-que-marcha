@@ -116,8 +116,8 @@ export const handCard = (c: Card, selected: boolean, weather?: Weather | null): 
   return `<button type="button" data-card="${c.id}" aria-pressed="${selected}"${isDisabled(c, weather) ? ' class="disabled"' : ''}>${svg(cardArt(c, weather))}<span>${`${name} ${extra}`.trim()}</span></button>`;
 };
 
-/** The line around the forest that counts for a team, with its points on the top edge. */
-export function forestOutline(team: Team, trees: Tree[], points: number, all: Tree[] = trees): string {
+/** The line around the forest that counts for a team, with its points on the top edge unless they are null. */
+export function forestOutline(team: Team, trees: Tree[], points: number | null, all: Tree[] = trees): string {
   const occupied = (t: Tree) => all.some((a) => a.x === t.x && a.y === t.y - 1);
   if (trees.length === 0) return '';
   const has = (x: number, y: number) => trees.some((a) => a.x === x && a.y === y);
@@ -135,7 +135,7 @@ export function forestOutline(team: Team, trees: Tree[], points: number, all: Tr
   }).join('');
   const top = trees.toSorted((a, b) => Number(occupied(a)) - Number(occupied(b)) || a.y - b.y || a.x - b.x)[0]!;
   const [cx, cy] = [(top.x + 0.5) * CELL, top.y * CELL];
-  return `<g class="forest ${team}"><path class="casing" d="${lines}"/><path d="${lines}"/><rect x="${cx - 27}" y="${cy - 31}" width="54" height="38" rx="19"/><text x="${cx}" y="${cy - 1}" font-size="32">${points}</text></g>`;
+  return `<g class="forest ${team}" aria-hidden="true"><path class="casing" d="${lines}"/><path d="${lines}"/>${points === null ? '' : `<rect x="${cx - 27}" y="${cy - 31}" width="54" height="38" rx="19"/><text x="${cx}" y="${cy - 1}" font-size="32">${points}</text>`}</g>`;
 }
 
 /** Marks a tree someone else touched since the player last looked. */

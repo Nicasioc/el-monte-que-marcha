@@ -13,7 +13,7 @@ import { forestOutline, lastTouched, cardArt, teamCardArt, boardSpot, boardTree,
 import { createBoard } from './board.ts';
 import type { Rect } from './board.ts';
 import { createStage } from './stage.ts';
-import { stepsBetween } from './steps.ts';
+import { sinceLastTurn, stepsBetween } from './steps.ts';
 
 const app = document.querySelector<HTMLDivElement>('#app')!;
 const rulesDialog = document.querySelector<HTMLDialogElement>('#rules')!;
@@ -258,6 +258,7 @@ function draw() {
     app.querySelector('.field')!.prepend(board.svg, stage.field);
   }
   stage.clear();
+  board.setTopMargin(settings.hideHands ? 6 : 46);
   const after = proposal ? boardAfter(v, proposal) : v.board;
   app.querySelector('header')!.innerHTML = header(v);
   app.querySelector('.notice')!.textContent = (settings.hideHands && !busy ? [] : news(v)).map((e) => narrate(e, v)).filter(Boolean).join(' ');
@@ -293,19 +294,13 @@ function header(v: PlayerView): string {
 function weatherBar(v: PlayerView, { card: c, turnsLeft }: NonNullable<PlayerView['weather']>): string {
   const [name, effect] = c ? WEATHER[c] : ['Sin clima', 'Por ahora no cambia nada.'];
   const last = turnsToGo(v) <= turnsLeft;
-  const when = v.phase === 'end' ? '' : last ? 'Hasta el final' : turnsLeft === 1 ? 'Último turno' : `${turnsLeft} turnos más`;
+  const when = v.phase === 'end' ? '' : last ? 'Hasta el final' : turnsLeft === 1 ? 'Cambia en 1 turno' : `Cambia en ${turnsLeft} turnos`;
   return `<div class="weather">${svg(c ? weatherArt(c) : cardBack)}<p><b>${name}.</b> ${effect}</p><span>${when}</span></div>`;
-}
-
-/** What the others did since this player last played, which they may not have seen. */
-function missed(v: PlayerView): GameEvent[] {
-  const mine = v.events.findLastIndex((e) => 'player' in e && e.player === v.me);
-  return v.events.slice(mine + 1).filter((e) => e.type !== 'end');
 }
 
 const EVENT_ART: Partial<Record<GameEvent['type'], string>> = { water: 'water', pest: 'pest', fire: 'fire', transplant: 'transplant' };
 function recap(v: PlayerView): string {
-  const items = missed(v).map((e) => {
+  const items = sinceLastTurn(v).map((e) => {
     const tree = e.type === 'planted' ? v.board.find((a) => a.card.id === e.card)!.card : null;
     const kind = EVENT_ART[e.type] as 'water' | undefined;
     const art = e.type === 'weather' ? weatherArt(e.weather) : tree ? cardArt(tree) : kind ? cardArt({ id: '', type: kind }) : cardBack;
@@ -463,9 +458,11 @@ function drawBoard(v: PlayerView, trees: Tree[], marks: string) {
   // The margin is always there, so the board does not jump when a card is selected.
   const xs = v.board.length ? v.board.map((a) => a.x) : [0];
   const ys = v.board.length ? v.board.map((a) => a.y) : [0];
-  const { forests } = computeResult(trees);
-  const outlines = trees.length > 0 ? TEAMS.map((t) => forestOutline(t, trees.filter((a) => forests[t].trees.includes(a.card.id)), forests[t].points, trees)).join('') : '';
-  const touched = covered && !busy ? missed(v).flatMap(treesIn) : [];
+  // With a move chosen the button has the points, and the mark of the move needs the room.
+  const { forests } = computeResult(v.board);
+  const outlines = TEAMS.map((t) =>
+    forestOutline(t, v.board.filter((a) => forests[t].trees.includes(a.card.id)), proposal ? null : forests[t].points, v.board)).join('');
+  const touched = covered && !busy ? sinceLastTurn(v).flatMap(treesIn) : [];
   const halos = trees.filter((a) => touched.includes(a.card.id)).map(lastTouched).join('');
   board.draw(spots + cards + (covered && !busy ? halos : outlines) + marks, {
     x0: Math.min(...xs) - 1, x1: Math.max(...xs) + 1, y0: Math.min(...ys) - 1, y1: Math.max(...ys) + 1,

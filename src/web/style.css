@@ -41,12 +41,11 @@ header { background: var(--deep); }
 .score .exotic { flex-direction: row-reverse; }
 .score .side p { font-size: 13px; line-height: 1.2; }
 .score .side p::first-letter { text-transform: uppercase; }
-.score ul { display: flex; gap: 4px; margin: 3px 0 0 -6px; padding: 0; list-style: none; }
-.score li { padding: 1px 6px; border-radius: 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; font-weight: 600; line-height: 1.3; }
+.score ul { display: flex; flex-wrap: wrap; gap: 0 4px; margin: 3px 0 0 -6px; padding: 0; list-style: none; }
+.score li { max-width: 100%; padding: 1px 6px; border-radius: 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; font-weight: 600; line-height: 1.3; }
 .score .native .active { background: var(--deep); color: #fff; }
 .score .exotic .active { background: #fff; color: var(--ink); }
 .score .side > b { flex: none; font-size: 32px; line-height: 1; }
-.score s { margin-right: 6px; font-size: 20px; opacity: .65; }
 .native { background: var(--native); color: var(--ink); }
 .exotic { background: var(--exotic); color: #fff; }
 .help:not(.soft) { width: 44px; padding: 0; font-weight: 600; font-size: 18px; }
@@ -54,7 +53,7 @@ header { background: var(--deep); }
 .weather { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 4px 12px; background: #e6eef0; color: var(--ink); font-size: 14px; line-height: 1.25; }
 .weather svg { flex: none; width: 36px; border-radius: 5px; }
 .weather p { flex: 1; }
-.weather span { flex: none; max-width: 64px; text-align: right; font-size: 13px; color: #4b5c55; }
+.weather span { flex: none; max-width: 76px; text-align: right; font-size: 13px; color: #4b5c55; }
 
 .forest path { fill: none; stroke: #fff; stroke-width: 4; stroke-linecap: square; }
 .forest .casing { stroke: var(--ink); stroke-width: 7; }
@@ -212,6 +211,9 @@ dialog form { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
   .score li { font-size: 13px; }
   .hand { padding: 6px 12px; min-height: 0; }
   .hand h2 { font-size: 18px; }
+  .recap { gap: 2px; }
+  .recap svg { width: 24px; }
+  .hand > .buttons { position: sticky; bottom: 0; }
   .cards button { font-size: 11px; }
   .cards svg { margin-bottom: 2px; }
   .action { position: sticky; bottom: 0; background: var(--deep); font-size: 14px; }
