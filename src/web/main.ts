@@ -104,6 +104,7 @@ function enter(next: Session | null) {
   stopListening = next?.onChange(update) ?? (() => {});
   covered = hidesHands();
   queue = [];
+  sound.stop();
   stage.clear();
   busy = expectingMine = false;
   clearSelection();
@@ -147,6 +148,7 @@ async function show(next: PlayerView, mine: boolean) {
   passing = next.me !== view?.me;
   if (passing) covered = hidesHands();
   if (!steps) {
+    sound.stop();
     clearSelection();
     view = next;
     draw();
@@ -747,11 +749,19 @@ function join(code: string, name: string, count?: 2 | 4) {
   history.replaceState(null, '', `#${code}`);
   offline = false;
   ask('<h2>Conectando…</h2><div class="buttons"><button type="button" data-online="leave">Salir</button></div>');
+  let here: number | null = null;
   online = playOnline({ code, key: onlineGame().key, name, ...(count && { count }) }, {
-    onWaiting: (names, seats) => ask(waitingRoom(names, seats)),
+    onWaiting(names, seats) {
+      ask(waitingRoom(names, seats));
+      // Each player who comes in sounds higher than the one before, so the table is heard filling up.
+      if (here !== null && names.length > here) sound.play('join', 0, 1 + (names.length - 2) / 8);
+      here = names.length;
+    },
     onStart(playing) {
       onlineDialog.close();
       enter(playing);
+      // Not when coming back to a game that had already started.
+      if (playing.view().events.length === 0) sound.play('start');
       welcome();
     },
     onRefused(reason) {

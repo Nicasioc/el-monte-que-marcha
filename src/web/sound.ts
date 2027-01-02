@@ -4,7 +4,7 @@
  */
 import type { Weather } from '../rules/index.ts';
 
-export type Sound = 'plant' | 'water' | 'pest' | 'fire' | 'transplant' | 'turn' | 'win' | 'lose'
+export type Sound = 'plant' | 'water' | 'pest' | 'fire' | 'transplant' | 'turn' | 'win' | 'lose' | 'join' | 'start'
   | 'pick' | 'unpick' | 'mark' | 'tap' | Weather;
 
 const files = import.meta.glob<string>('./sounds/*.mp3', { query: '?url', import: 'default', eager: true });
@@ -73,23 +73,35 @@ export function createSound(on: boolean, withMusic: boolean) {
     }
   }
 
-  function start(name: Sound, delay: number) {
+  function start(name: Sound, delay: number, pitch = 1) {
     const buffer = buffers.get(name);
     if (!on || !context || !buffer || document.hidden) return;
-    const source = new AudioBufferSourceNode(context, { buffer });
+    const source = new AudioBufferSourceNode(context, { buffer, playbackRate: pitch });
     const gain = new GainNode(context);
     source.connect(gain).connect(context.destination);
     playing.add(gain);
     source.onended = () => playing.delete(gain);
-    source.start(context.currentTime + delay / 1000);
+    const at = context.currentTime + delay / 1000;
+    source.start(at);
+    // The end has the piano for itself.
+    if (music && (name === 'win' || name === 'lose')) {
+      const { gain: volume } = music.gain;
+      volume.cancelScheduledValues(0);
+      volume.setTargetAtTime(0, context.currentTime, 0.1);
+      volume.setTargetAtTime(MUSIC.volume, at + buffer.duration, 1);
+    }
   }
   function stop() {
-    for (const gain of playing) gain.gain.setTargetAtTime(0, context!.currentTime, 0.03);
+    if (playing.size === 0) return;
+    const now = context!.currentTime;
+    for (const gain of playing) gain.gain.setTargetAtTime(0, now, 0.03);
+    music?.gain.gain.cancelScheduledValues(now);
+    music?.gain.gain.setTargetAtTime(MUSIC.volume, now, 1);
   }
 
   return {
     /** Something that happens in the game, in so many milliseconds. Without sound yet, it is lost instead of late. */
-    play(name: Sound, delay = 0) { if (context?.state === 'running') start(name, delay); },
+    play(name: Sound, delay = 0, pitch = 1) { if (context?.state === 'running') start(name, delay, pitch); },
     /** Answers a tap. The first one has just asked the browser for sound, and is heard as soon as it gets it. */
     touch(name: 'pick' | 'unpick' | 'mark' | 'tap') { start(name, 0); },
     /** Cuts what is heard, when the player skips what is shown. */
