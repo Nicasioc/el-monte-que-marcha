@@ -86,7 +86,6 @@ header::after { top: calc(100% - 9px); mask: var(--fringe-native-down) 0 0 / 120
 .forest.native rect { fill: #f3ff8a; }
 .forest.exotic rect { fill: #7be3df; }
 .forest text { fill: var(--ink); font-family: "Baloo 2", system-ui, sans-serif; font-weight: 800; text-anchor: middle; }
-.touched { fill: none; stroke: #ffb52e; stroke-width: 8; }
 .recap { padding: 0; list-style: none; display: grid; gap: 5px; }
 .recap li { display: flex; align-items: center; gap: 10px; font-size: 15px; line-height: 1.25; }
 .recap svg { flex: none; width: 30px; border-radius: 4px; }
@@ -194,10 +193,6 @@ header::after { top: calc(100% - 9px); mask: var(--fringe-native-down) 0 0 / 120
 @keyframes light { from, 30%, to { opacity: 0; } 12%, 18% { opacity: .8; } }
 [data-weather=regrowth] .sky i { width: calc(17px * var(--s)); aspect-ratio: 1.5; border-radius: 80% 0 80% 20%; background: #9be15a; animation-name: rise; }
 @keyframes rise { from { transform: translateY(70px) rotate(-40deg) scale(.4); opacity: 0; } 50% { opacity: .95; } to { transform: translate(30px, -90px) rotate(50deg); opacity: 0; } }
-[data-weather=none] .sky b { left: -20%; top: 12%; width: 46%; aspect-ratio: 2.1; border-radius: 50%; background: #22441f; opacity: .2; animation: cloud 26s linear infinite; }
-[data-weather=none] .sky b:nth-child(2) { top: 48%; width: 62%; animation-delay: -9s; }
-[data-weather=none] .sky b:nth-child(3) { top: 76%; width: 40%; animation-delay: -18s; }
-@keyframes cloud { from { transform: translateX(-60%); } to { transform: translateX(330%); } }
 .grove { position: absolute; top: 0; left: 0; width: 13%; height: 100%; overflow: visible; }
 .grove.east { left: auto; right: 0; transform: scaleX(-1); }
 .grove .crown { animation: sprout .6s cubic-bezier(.3, 1.6, .6, 1) backwards; }

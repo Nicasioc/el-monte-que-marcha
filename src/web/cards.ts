@@ -141,7 +141,3 @@ export function forestOutline(team: Team, trees: Tree[], points: number | null, 
   const [cx, cy] = [(top.x + 0.5) * CELL, top.y * CELL];
   return `<g class="forest ${team}" aria-hidden="true"><path class="casing" d="${lines}"/><path d="${lines}"/>${points === null ? '' : `<rect x="${cx - 27}" y="${cy - 31}" width="54" height="38" rx="19"/><text x="${cx}" y="${cy - 1}" font-size="32">${points}</text>`}</g>`;
 }
-
-/** Marks a tree someone else touched since the player last looked. */
-export const lastTouched = ({ x, y }: { x: number; y: number }): string =>
-  `<rect class="touched" x="${x * CELL + 3}" y="${y * CELL + 3}" width="94" height="94" rx="4"/>`;

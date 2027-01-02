@@ -139,8 +139,8 @@ function sky(weather: Weather | 'none'): string {
     case 'drought': return bits(12, 5000);
     case 'heat': return '<b></b><b></b>';
     case 'regrowth': return bits(20, 5200);
-    case 'dew': case 'mud': return '';
-    default: return '<b></b><b></b><b></b>';
+    // The dew shines on the ground, and the mud and the days without weather are still.
+    default: return '';
   }
 }
 

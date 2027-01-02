@@ -10,7 +10,7 @@ import type { Card, Tree, Weather, Team, GameEvent, Move, PlayerView } from '../
 import { forgetLocal, resumeLocal, startLocal } from '../session/local.ts';
 import type { Session } from '../session/session.ts';
 import { slot } from '../session/storage.ts';
-import { forestOutline, lastTouched, cardArt, boardSpot, boardTree, definitions, handCard, planMark, treeShadow, weatherArt, cardBack, svg } from './cards.ts';
+import { forestOutline, cardArt, boardSpot, boardTree, definitions, handCard, planMark, treeShadow, weatherArt, cardBack, svg } from './cards.ts';
 import { createBoard } from './board.ts';
 import type { Rect } from './board.ts';
 import { cover, scene } from './scene.ts';
@@ -325,9 +325,9 @@ function header(v: PlayerView): string {
 }
 
 function weatherBar(v: PlayerView, { card: c, turnsLeft }: NonNullable<PlayerView['weather']>): string {
-  const [name, effect] = c ? WEATHER[c] : ['Sin clima', 'Por ahora no cambia nada.'];
+  const [name, effect] = c ? WEATHER[c] : ['Sin clima', ''];
   const last = turnsToGo(v) <= turnsLeft;
-  const when = v.phase === 'end' ? '' : last ? 'Hasta el final' : turnsLeft === 1 ? 'Cambia en 1 turno' : `Cambia en ${turnsLeft} turnos`;
+  const when = v.phase === 'end' ? '' : last ? 'Hasta el final' : `${c ? 'Cambia' : 'Llega'} en ${turnsLeft} ${turnsLeft === 1 ? 'turno' : 'turnos'}`;
   return `<div class="weather">${svg(c ? weatherArt(c) : cardBack)}<p><b>${name}<span class="sr-only">.</span></b> ${effect}</p><span>${when}</span></div>`;
 }
 
@@ -495,9 +495,7 @@ function drawBoard(v: PlayerView, trees: Tree[], marks: string) {
   const { forests } = computeResult(v.board);
   const outlines = TEAMS.map((t) =>
     forestOutline(t, v.board.filter((a) => forests[t].trees.includes(a.card.id)), proposal ? null : forests[t].points, v.board)).join('');
-  const touched = covered && !busy ? sinceLastTurn(v).flatMap(treesIn) : [];
-  const halos = trees.filter((a) => touched.includes(a.card.id)).map(lastTouched).join('');
-  board.draw(trees.map(treeShadow).join('') + spots + cards + (covered && !busy ? halos : outlines) + marks, {
+  board.draw(trees.map(treeShadow).join('') + spots + cards + outlines + marks, {
     x0: Math.min(...xs) - 1, x1: Math.max(...xs) + 1, y0: Math.min(...ys) - 1, y1: Math.max(...ys) + 1,
   });
 }
