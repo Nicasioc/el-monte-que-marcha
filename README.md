@@ -3,8 +3,11 @@
 A card game for 2 or 4 players: native trees against exotic ones. Each team plants, waters and moves trees to grow the
 strongest forest, and burns the other team's. The game is in Spanish.
 
-**[Play it in the browser](https://nicasioc.github.io/el-monte-que-marcha/)**, alone against bots or passing
-one phone around. With 4 players, one of the bots is on your team.
+**[Play it in the browser](https://nicasioc.github.io/el-monte-que-marcha/)**, in any of three ways:
+
+- **Against bots**, alone. With 4 players, one of them is on your team.
+- **On one phone**, passing it around.
+- **Online**, each player on their own phone. Whoever makes the game sends a link, and it starts when everyone is in.
 
 ## How to play
 
@@ -39,4 +42,5 @@ You need Node 22.18 or newer.
 ```sh
 npm install
 npm run dev
+npm run server # only for online games
 ```

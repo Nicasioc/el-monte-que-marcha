@@ -8,6 +8,8 @@ export interface Session {
   view(): PlayerView;
   /** Plays for the player who is looking. Rejects with `InvalidMove`, changing nothing, if the move is not legal. */
   play(move: Move): Promise<void>;
+  /** Starts another game with the same people. It is there only where they are not all on this phone. */
+  again?(): void;
   /** Calls the listener with the new view after every change. Returns how to stop listening. */
   onChange(listener: (view: PlayerView) => void): () => void;
 }
