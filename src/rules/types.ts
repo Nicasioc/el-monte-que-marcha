@@ -65,7 +65,6 @@ export type Game = {
   board: Tree[];
   events: GameEvent[];
   result: Result | null;
-  rng: number;
 };
 
 export type Move =

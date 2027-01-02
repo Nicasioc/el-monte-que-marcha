@@ -38,7 +38,8 @@ worth to play last. Before changing a rule for its balance, check it with the on
 ## Layout
 
 - `src/rules`: the rules, with no screen code. `play` takes a game and returns a new one without changing the original.
-  The state is plain JSON and includes the random generator, so a seed always gives the same game.
+  The state is plain JSON. Chance only takes part in the deal, so a seed always gives the same game. A player could find
+  the seed by trying them all until one deals their hand, so the server deals with dice that have none.
 - `src/rules/config.ts`: every number that affects the balance.
 - `src/session`: what sits between the screen and a game. A `Session` gives the current view, takes moves and tells
   when something changes. `local.ts` runs the game on this phone and saves it, passed around or with bots in
@@ -49,7 +50,9 @@ worth to play last. Before changing a rule for its balance, check it with the on
 - `src/server`: the referee of online games, a WebSocket on Neon Functions with the rooms in the Postgres next to it. It
   checks every move and sends each player only their `PlayerView`. There can be several copies and any of them can stop at
   any time, so a room is only true in the database: `change` goes up with each write and a write over an older one fails.
-  A copy tells its own players at once and looks every second for what the others wrote. There is no lobby and no
+  A copy tells its own players at once and looks every second for what the others wrote, until a room has been quiet for
+  15 minutes: an open page must not use up the free hours of the database. Touching a phone wakes it up. Everything that arrives is untrusted: what is
+  saved is built from the game, never copied from a message, and the limits are at the top of `server.ts` and `store.ts`. There is no lobby and no
   accounts: the code in the link is the room, and a random key kept in each phone is the seat. `local.ts` is the same
   server on this computer.
 - `src/bots`: how bots choose. `think.ts` only takes a `PlayerView`: it deals the hidden cards at random in ways that fit

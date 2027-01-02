@@ -4,7 +4,7 @@ import type { Move, PlayerView } from '../rules/index.ts';
  * What a phone and the server tell each other. Raise it when the messages or the rules change: a phone with another
  * number is asked to reload, because its rules would not be the ones of the server.
  */
-export const VERSION = 1;
+export const VERSION = 2;
 
 /** The first message of every connection. `count` is there only from whoever makes the game. */
 export type Hello = { type: 'enter'; version: number; code: string; key: string; name: string; count?: 2 | 4 };
@@ -12,9 +12,11 @@ export type Request =
   | Hello
   /** `at` is the moment the player saw, so a move sent twice is played once. */
   | { type: 'play'; move: Move; at: string }
-  | { type: 'again' };
+  | { type: 'again' }
+  /** Someone is looking at the phone, which may have missed something while the room was quiet. */
+  | { type: 'look' };
 
-export type Refusal = 'missing' | 'full' | 'version' | 'illegal';
+export type Refusal = 'missing' | 'full' | 'busy' | 'version' | 'illegal';
 export type Reply =
   | { type: 'waiting'; names: string[]; count: number }
   | { type: 'view'; view: PlayerView; at: string }
