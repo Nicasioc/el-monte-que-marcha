@@ -47,6 +47,8 @@ jobs:
       - run: npx --yes neon@9.26.0 functions deploy play --src src/server/play.ts --project-id round-silence-22757543 --branch main
         env:
           NEON_API_KEY: ${{ secrets.NEON_API_KEY }}
+      # Whole games against what was just published, before the page uses it.
+      - run: node --env-file=.env.production --test test/server.test.ts
 
   # Publishes main to GitHub Pages. The repository setting Pages > Source has to be "GitHub Actions".
   deploy:

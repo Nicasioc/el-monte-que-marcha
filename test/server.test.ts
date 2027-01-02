@@ -10,10 +10,10 @@ import { memoryStore, postgresStore } from '../src/server/store.ts';
 import { VERSION, newSecret } from '../src/session/protocol.ts';
 import type { Reply, Request } from '../src/session/protocol.ts';
 
-/** Two copies of the server over the same games, because that is how it can run. */
-const { DATABASE_URL } = process.env;
+/** VITE_SERVER tests the one that is published. Without it, two copies over the same games, because that is how it can run. */
+const { DATABASE_URL, VITE_SERVER: SERVER } = process.env;
 const shared = memoryStore();
-const servers = await Promise.all([1, 2].map(async () => {
+const servers = SERVER ? [SERVER, SERVER] : await Promise.all([1, 2].map(async () => {
   const pool = DATABASE_URL ? new Pool({ connectionString: DATABASE_URL }) : null;
   const server = listen(pool ? postgresStore(pool) : shared, 0);
   await once(server, 'listening');
@@ -84,7 +84,7 @@ for (const count of [2, 4] as const) {
   });
 }
 
-test('a player who comes back has the same seat, and nobody else fits', { timeout: 5000 }, async () => {
+test('a player who comes back has the same seat, and nobody else fits', { timeout: 20000 }, async () => {
   const code = newSecret();
   const ana = await phone(0, { code, count: 2 });
   await ana.until((r): r is Reply => r.type === 'waiting');
@@ -96,7 +96,7 @@ test('a player who comes back has the same seat, and nobody else fits', { timeou
   assert.equal((await (await phone(1, { code })).until(isRefused)).reason, 'full');
 });
 
-test('a move out of turn or with a card of someone else changes nothing', { timeout: 5000 }, async () => {
+test('a move out of turn or with a card of someone else changes nothing', { timeout: 20000 }, async () => {
   const code = newSecret();
   const phones = [await phone(0, { code, count: 2 })];
   await phones[0]!.until((r): r is Reply => r.type === 'waiting');
@@ -110,7 +110,7 @@ test('a move out of turn or with a card of someone else changes nothing', { time
   assert.equal((await other.until(isView)).at, views[0]!.at);
 });
 
-test('links to nothing and older phones are refused', { timeout: 5000 }, async () => {
+test('links to nothing and older phones are refused', { timeout: 20000 }, async () => {
   assert.equal((await (await phone(0, { code: newSecret() })).until(isRefused)).reason, 'missing');
   assert.equal((await (await phone(0, { code: newSecret(), count: 2, version: VERSION - 1 })).until(isRefused)).reason, 'version');
 });
