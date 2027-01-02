@@ -39,7 +39,8 @@ last. Before changing a rule for its balance, check it with a player that looks 
   and the order of the decks. It never touches a `Game`: previews come from `boardAfter`, which works from the view.
   `stage.ts` holds every animation and its timing: the board is drawn as it ends up and moving copies cover it meanwhile.
   `steps.ts` splits a change into the things to show one at a time, and tells what happened since a player last played.
-- The forest that counts for each team is always outlined on the board. Until a move is confirmed the board and the score
+- The forest that counts for each team is always outlined on the board. A tree about to be planted is faint and already
+  inside the line of its team if it adds to that forest. Until a move is confirmed the rest of the board and the score
   stay as they are: only the confirm button tells how the points would change.
 - `src/web/scene.ts`: the forest around the game, which the weather in play dresses: the ground, what falls from the sky
   and the trees of the cover. Each weather has its palette at the top of `style.css`. The ground moves and zooms with the

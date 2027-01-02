@@ -438,7 +438,10 @@ function hint(v: PlayerView): string {
   }
 }
 
-/** What the chosen move will do, marked on its trees. A tree about to be planted needs no mark: it is drawn faintly. */
+/**
+ * What the chosen move will do, marked on its trees. A tree about to be planted needs no mark: it is drawn
+ * faintly, and the line of its team already goes around it if it adds to the forest that counts.
+ */
 function planMarks(move: Move, before: Tree[], after: Tree[]): string {
   const find = (trees: Tree[], id: string) => trees.find((a) => a.card.id === id)!;
   switch (move.type) {
@@ -473,7 +476,6 @@ function drawBoard(v: PlayerView, trees: Tree[], marks: string) {
 
   const chosen = new Set<string>(marked);
   if (proposal && 'tree' in proposal) chosen.add(proposal.tree);
-  if (proposal?.type === 'tree') chosen.add(proposal.card);
 
   const best = v.result && new Set(TEAMS.flatMap((e) => v.result!.forests[e].trees));
 
@@ -492,9 +494,9 @@ function drawBoard(v: PlayerView, trees: Tree[], marks: string) {
   const xs = v.board.length ? v.board.map((a) => a.x) : [0];
   const ys = v.board.length ? v.board.map((a) => a.y) : [0];
   // With a move chosen the button has the points, and the mark of the move needs the room.
-  const { forests } = computeResult(v.board);
+  const { forests } = computeResult(trees);
   const outlines = TEAMS.map((t) =>
-    forestOutline(t, v.board.filter((a) => forests[t].trees.includes(a.card.id)), proposal ? null : forests[t].points, v.board)).join('');
+    forestOutline(t, trees.filter((a) => forests[t].trees.includes(a.card.id)), proposal ? null : forests[t].points, trees)).join('');
   board.draw(trees.map(treeShadow).join('') + spots + cards + outlines + marks, {
     x0: Math.min(...xs) - 1, x1: Math.max(...xs) + 1, y0: Math.min(...ys) - 1, y1: Math.max(...ys) + 1,
   });
