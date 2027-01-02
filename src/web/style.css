@@ -224,8 +224,8 @@ header::after { top: calc(100% - 9px); mask: var(--fringe-native-down) 0 0 / 120
 .cover > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 /* In the corner where a game has its menu, over its own dark disc: the trees of the cover are behind. */
 .home { position: relative; }
-.home .buttons { column-gap: 2px; }
-.home .soft { padding-inline: 12px; }
+.home .buttons { column-gap: 0; }
+.home .soft { padding-inline: 8px; }
 .sound-button { position: absolute; z-index: 1; top: 8px; right: 8px; width: 44px; padding: 0; display: grid; place-items: center; border-radius: 50%; background: var(--canopy); }
 .sound-button svg { width: 24px; }
 .sound-button path { fill: none; stroke: #fff; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
