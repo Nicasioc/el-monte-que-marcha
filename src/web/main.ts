@@ -7,7 +7,7 @@ import {
   CONFIG, InvalidMove, TEAMS, computeResult, legalMoves, boardAfter, freeSpots, areNeighbours, lastMoveEvents, actionPoints,
 } from '../rules/index.ts';
 import type { Card, Tree, Weather, Team, GameEvent, Move, PlayerView } from '../rules/index.ts';
-import { forgetLocal, resumeLocal, startLocal } from '../session/local.ts';
+import { forgetLocal, resumeLocal, startLocal, startSolo } from '../session/local.ts';
 import type { Session } from '../session/session.ts';
 import { slot } from '../session/storage.ts';
 import { outlines, cardArt, boardSpot, boardTree, definitions, handCard, planMark, treeShadow, weatherArt, cardBack, svg } from './cards.ts';
@@ -37,11 +37,11 @@ const WEATHER: Record<Weather, [name: string, effect: string]> = {
 };
 
 // ---------- What this phone remembers ----------
-type Settings = { taught?: boolean; count: 2 | 4; names: string[]; hideHands: boolean };
+type Settings = { taught?: boolean; solo?: boolean; count: 2 | 4; names: string[]; hideHands: boolean };
 const settingsSlot = slot<Settings>('settings');
 const settings = ((): Settings => {
   const s = settingsSlot.load();
-  return s?.names?.length === 4 ? s : { count: 4, names: ['', '', '', ''], hideHands: true };
+  return s?.names?.length === 4 ? s : { solo: true, count: 4, names: ['', '', '', ''], hideHands: true };
 })();
 
 // ---------- Screen state ----------
@@ -64,6 +64,13 @@ let confirming = false;
 /** The next change is the move confirmed here, so its card leaves from the hand. */
 let expectingMine = false;
 
+/** Milliseconds to read what a bot did before the next thing happens. */
+const BOT_PAUSE = 1000;
+/** Only when the phone goes around is there a hand to hide. */
+const hidesHands = () => !!session?.shared && settings.hideHands;
+/** Bots are playing. */
+const waiting = (v: PlayerView) => v.phase === 'play' && v.turn !== v.me;
+
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 const board = createBoard(tap, () => stage.skip());
 const stage = createStage(board);
@@ -74,7 +81,7 @@ function enter(next: Session | null) {
   session = next;
   view = next?.view() ?? null;
   stopListening = next?.onChange(update) ?? (() => {});
-  covered = settings.hideHands;
+  covered = hidesHands();
   queue = [];
   stage.clear();
   busy = expectingMine = false;
@@ -92,6 +99,9 @@ async function showQueue() {
   const showing = session;
   busy = true;
   for (let change; (change = queue.shift());) {
+    // Bots do not wait for whoever is reading the rules, but what they did does.
+    if (rulesDialog.open) await new Promise((resolve) => rulesDialog.addEventListener('close', resolve, { once: true }));
+    if (session !== showing) return;
     await show(change.next, change.mine);
     if (session !== showing) return;
   }
@@ -106,7 +116,7 @@ async function show(next: PlayerView, mine: boolean) {
   const steps = view && stepsBetween(view, next);
   // Someone else is looking now: the phone changes hands.
   passing = next.me !== view?.me;
-  if (passing) covered = settings.hideHands;
+  if (passing) covered = hidesHands();
   if (!steps) {
     clearSelection();
     view = next;
@@ -137,6 +147,8 @@ async function show(next: PlayerView, mine: boolean) {
       const start = from ?? squareOf(`.players li:nth-child(${event.player + 1})`);
       await stage.play(event, before, view.board, start, !mine, view.weather?.card);
       if (session !== showing) return;
+      if (!mine && !session?.shared) await stage.pause(BOT_PAUSE);
+      if (session !== showing) return;
     } else if (event.changed.length > 0) {
       await stage.arrive(event.weather, event.changed.map((a) => a.card.id), before, view.board);
       if (session !== showing) return;
@@ -164,7 +176,7 @@ function squareOf(selector: string): Rect | null {
 
 function start() {
   const names = settings.names.slice(0, settings.count).map((n, i) => n.trim() || `Jugador ${i + 1}`);
-  enter(startLocal(names));
+  enter(settings.solo ? startSolo(settings.count) : startLocal(names));
   board.recenter(false);
   // The first time, the basics come before the first hand.
   if (!settings.taught) {
@@ -197,10 +209,10 @@ async function confirmMove() {
 }
 
 function selectCard(id: string) {
-  if (busy) return;
+  if (busy || !view || waiting(view)) return;
   const another = card !== id;
   clearSelection();
-  if (another && view) {
+  if (another) {
     card = id;
     const possible = legalMoves(view).filter((j) => 'card' in j && j.card === id);
     // Only one option, such as discarding or planting the first tree: it is ready to confirm.
@@ -264,10 +276,10 @@ function draw() {
   }
   stage.clear();
   drawScene(v);
-  board.setTopMargin(settings.hideHands ? 0 : 58);
+  board.setTopMargin(hidesHands() ? 0 : session?.shared ? 58 : 82);
   const after = proposal ? boardAfter(v, proposal) : v.board;
   app.querySelector('header')!.innerHTML = header(v);
-  app.querySelector('.notice')!.textContent = (settings.hideHands && !busy ? [] : news(v)).map((e) => narrate(e, v)).filter(Boolean).join(' ');
+  app.querySelector('.notice')!.textContent = (hidesHands() && !busy ? [] : news(v)).map((e) => narrate(e, v)).filter(Boolean).join(session?.shared ? ' ' : '\n');
   app.querySelector('.hand')!.innerHTML = panel(v);
   // Until it is confirmed, a move is only marked: the trees stay as they are.
   drawBoard(v, proposal?.type === 'tree' ? after : v.board, proposal ? planMarks(proposal, v.board, after) : '');
@@ -345,6 +357,12 @@ function recap(v: PlayerView): string {
 /** The last move, with the one before it if they were the two cards of the same turn: the other player has to know both. */
 function news(v: PlayerView): GameEvent[] {
   const last = lastMoveEvents(v.events);
+  // Against bots, each move as it happens and then all of them together, until a card is chosen and the board needs the
+  // room. Nobody needs to be told their own, and the weather is already at the top.
+  if (!session?.shared) {
+    if (busy || waiting(v)) return last.filter((e) => !('player' in e) || e.player !== v.me);
+    return card ? [] : sinceLastTurn(v).filter((e) => 'player' in e);
+  }
   const [move] = last;
   const previous = v.events.at(-last.length - 1);
   const sameTurn = v.playsLeft !== null && move && previous && 'player' in move && 'player' in previous && move.player === previous.player;
@@ -375,9 +393,10 @@ function panel(v: PlayerView): string {
     const team = (e: Team) => v.players.filter((j) => j.team === e).map((j) => html(j.name)).join(' y ');
     const [a, b] = TEAMS.map((e) => forests[e].points).sort((x, y) => y - x);
     const byTrees = winner !== 'tie' && a === b;
-    return `<h2 class="won">${winner === 'tie' ? 'Empate' : `Ganaron las ${TEAM_NAME[winner]}`}, <b>${a} a ${b}</b></h2>
+    const won = winner === 'tie' ? 'Empate' : session?.shared ? `Ganaron las ${TEAM_NAME[winner]}` : winner === v.myTeam ? 'Ganaste' : 'Perdiste';
+    return `<h2 class="won">${won}, <b>${a} a ${b}</b></h2>
       <p>${byTrees ? 'Empataron en puntos y ganó el monte con más árboles. ' : ''}Nativas: ${team('native')}. Exóticas: ${team('exotic')}.</p>
-      <div class="buttons"><button class="primary" data-action="again">Jugar otra vez</button><button class="soft" data-action="home">Cambiar jugadores</button></div>`;
+      <div class="buttons"><button class="primary" data-action="again">Jugar otra vez</button><button class="soft" data-action="home">${session?.shared ? 'Cambiar jugadores' : 'Volver al inicio'}</button></div>`;
   }
   if (busy && (covered || passing)) {
     return `<h2>Jugó ${html(v.players[activePlayer(v)]!.name)}</h2><p>Tocá la mesa para adelantar.</p>`;
@@ -391,7 +410,7 @@ function panel(v: PlayerView): string {
     <div class="cards" style="--n:${v.myHand.length > 4 ? 5 : 4}">${inOrder(v).map((c) => handCard(c, c.id === card, v.weather?.card)).join('')}</div>
     <div class="action">${proposal
       ? `<button class="primary" data-action="confirm">${proposal.type === 'fire' && proposal.other ? 'Quemar los dos' : MOVE_LABEL[proposal.type]}<small>${outcome(v, proposal)}</small></button>`
-      : `<p>${busy ? 'Tocá la mesa para adelantar.' : hint(v)}</p>`}</div>`;
+      : `<p>${waiting(v) && activePlayer(v) !== v.me ? `Juega ${html(v.players[activePlayer(v)]!.name)}. Tocá la mesa para adelantar.` : busy || waiting(v) ? 'Tocá la mesa para adelantar.' : hint(v)}</p>`}</div>`;
 }
 
 /** What the chosen move does to the score. */
@@ -527,12 +546,17 @@ function drawHome() {
       <p>Nativas contra exóticas. Gana el equipo que forme el monte más fuerte.</p>
       <fieldset class="count"><legend>¿Cuántos juegan?</legend>${[2, 4].map((n) =>
         `<label><input type="radio" name="count" id="count-${n}" value="${n}"${n === settings.count ? ' checked' : ''}><span>${n}</span></label>`).join('')}</fieldset>
-      <fieldset class="names"><legend>Nombres, en orden de mesa</legend>${settings.names.map((n, i) =>
+      <fieldset class="count"><legend>¿Contra quién?</legend>${[['bots', 'Bots'], ['people', 'Personas']].map(([id, text]) =>
+        `<label><input type="radio" name="rivals" id="${id}" value="${id}"${(id === 'bots') === !!settings.solo ? ' checked' : ''}><span>${text}</span></label>`).join('')}</fieldset>
+      <p id="solo"${settings.solo ? '' : ' hidden'}>${soloText()}</p>
+      <fieldset class="names shared"${settings.solo ? ' hidden' : ''}><legend>Nombres, en orden de mesa</legend>${settings.names.map((n, i) =>
         `<input id="name-${i}" maxlength="12" autocomplete="off" aria-label="Jugador ${i + 1}" placeholder="Jugador ${i + 1}" value="${html(n)}"${i >= settings.count ? ' hidden' : ''}>`).join('')}<p id="pairs"${settings.count === 4 ? '' : ' hidden'}>Cada renglón es un equipo.</p></fieldset>
-      <label class="option"><input type="checkbox" id="hide-hands"${settings.hideHands ? ' checked' : ''}><span>Tapar las cartas entre turnos, para pasarse el teléfono</span></label>
+      <label class="option shared"${settings.solo ? ' hidden' : ''}><input type="checkbox" id="hide-hands"${settings.hideHands ? ' checked' : ''}><span>Tapar las cartas entre turnos, para pasarse el teléfono</span></label>
       <div class="buttons"><button class="primary">Empezar</button><button class="soft help" type="button">Cómo se juega</button></div>
     </form></main>`;
 }
+
+const soloText = () => (settings.count === 4 ? 'Jugás con un compañero bot contra otros dos.' : 'Jugás contra un bot.');
 
 app.addEventListener('input', (e) => {
   const t = e.target as HTMLInputElement;
@@ -540,6 +564,11 @@ app.addEventListener('input', (e) => {
     settings.count = t.value === '2' ? 2 : 4;
     app.querySelectorAll<HTMLInputElement>('.names input').forEach((n, i) => { n.hidden = i >= settings.count; });
     app.querySelector<HTMLElement>('#pairs')!.hidden = settings.count !== 4;
+    app.querySelector('#solo')!.textContent = soloText();
+  } else if (t.name === 'rivals') {
+    settings.solo = t.value === 'bots';
+    app.querySelector<HTMLElement>('#solo')!.hidden = !settings.solo;
+    app.querySelectorAll<HTMLElement>('.shared').forEach((el) => { el.hidden = !!settings.solo; });
   } else if (t.id === 'hide-hands') {
     settings.hideHands = t.checked;
   } else if (t.id.startsWith('name-')) {

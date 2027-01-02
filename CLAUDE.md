@@ -25,8 +25,8 @@ npm run screenshots # the card gallery on a phone and on a computer, in screensh
 
 ## Balance
 
-`npm run simulate` takes the best immediate move and never looks ahead, so it does not show how much it is worth to play
-last. Before changing a rule for its balance, check it with a player that looks ahead.
+`npm run simulate` compares three kinds of players. Only the last one looks ahead: the others do not show how much it is
+worth to play last. Before changing a rule for its balance, check it with the one that looks ahead, which is the bot.
 
 ## Layout
 
@@ -34,7 +34,11 @@ last. Before changing a rule for its balance, check it with a player that looks 
   The state is plain JSON and includes the random generator, so a seed always gives the same game.
 - `src/rules/config.ts`: every number that affects the balance.
 - `src/session`: what sits between the screen and a game. A `Session` gives the current view, takes moves and tells
-  when something changes. `local.ts` runs the game on this phone and saves it; online play or bots go here too.
+  when something changes. `local.ts` runs the game on this phone and saves it, passed around or with bots in
+  every seat but one; online play goes here too. Bots play only while someone listens, and the screen sets the pace.
+- `src/bots`: how bots choose. `think.ts` only takes a `PlayerView`: it deals the hidden cards at random in ways that fit
+  what was seen, plays those games to the end and keeps the move that wins the most. `model.ts` is a fast copy of the
+  rules for that: a change in `src/rules` has to go there too, and a test fails if they differ.
 - `src/web`: the board. It only knows a `Session` and its `PlayerView`, which leaves out other players' hands
   and the order of the decks. It never touches a `Game`: previews come from `boardAfter`, which works from the view.
   `stage.ts` holds every animation and its timing: the board is drawn as it ends up and moving copies cover it meanwhile.

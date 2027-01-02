@@ -4,7 +4,8 @@ import {
   InvalidMove, boardAfter, createGame, lastMoveEvents, legalMoves, play, viewFor,
 } from '../src/rules/index.ts';
 import type { Game, Move, PlayerView } from '../src/rules/index.ts';
-import { forgetLocal, resumeLocal, startLocal } from '../src/session/local.ts';
+import { forgetLocal, resumeLocal, startLocal, startSolo } from '../src/session/local.ts';
+import type { Session } from '../src/session/session.ts';
 import { slot } from '../src/session/storage.ts';
 import type { Slot } from '../src/session/storage.ts';
 
@@ -127,7 +128,7 @@ test('a saved game that cannot be read is ignored', () => {
   const good = createGame(names(2), 1);
   const broken: unknown[] = [
     null, 7, 'x', [], {}, { ...good, players: undefined }, { ...good, turn: 9 }, { ...good, events: undefined },
-    { ...good, playsLeft: 0 }, { ...good, phase: 'jugar' }, { ...good, phase: 'end' }, { ...good, board: [{ x: 0, y: 0 }] },
+    { ...good, human: 2 }, { ...good, playsLeft: 0 }, { ...good, phase: 'jugar' }, { ...good, phase: 'end' }, { ...good, board: [{ x: 0, y: 0 }] },
     { ...good, players: good.players.map((j) => ({ ...j, deck: [{ id: 'flood-1', type: 'flood' }] })) },
     // From before each player had a deck.
     { ...good, deck: [], winter: false, players: good.players.map(({ name, team, hand }) => ({ name, team, hand })) }, { ...good, weather: { ...good.weather, card: 'flood' } },
@@ -188,4 +189,60 @@ test('a game saved with weathers that no longer exist can be finished', async ()
     assert.equal(moves, 24);
     assert.ok(session.view().result);
   }
+});
+
+/** Waits until the person can play, or the game is over. */
+const untilMine = (session: Session) => new Promise<PlayerView>((resolve) => {
+  const ready = (v: PlayerView) => v.turn === v.me || v.phase === 'end';
+  if (ready(session.view())) return resolve(session.view());
+  const stop = session.onChange((v) => {
+    if (!ready(v)) return;
+    stop();
+    resolve(v);
+  });
+});
+
+test('one person plays whole games against bots, and always sees their own hand', async () => {
+  await Promise.all([2, 4, 2, 4].map(async (count, seed) => {
+    const store = memory();
+    let session = startSolo(count as 2 | 4, store, seed + 20);
+    const { me } = session.view();
+    assert.ok(!session.shared);
+    assert.equal(session.view().players[me]!.name, 'Vos');
+    for (let step = 0; ; step++) {
+      const v = await untilMine(session);
+      assert.equal(v.me, me);
+      assert.deepEqual(v.myHand, store.load()!.players[me]!.hand);
+      if (v.phase === 'end') break;
+      await session.play(pick(v, seed * 31 + step * 17));
+      // Closing the page while the bots play: they go on from where they were.
+      if (step % 2) session = resumeLocal(store)!;
+    }
+    assert.equal(session.view().events.filter((e) => 'player' in e).length, 24);
+    assert.ok(session.view().result);
+  }));
+});
+
+test('with 4 players the person has a bot on their team, from any seat', () => {
+  const seats = new Set<number>();
+  for (let seed = 0; seed < 8; seed++) {
+    const { me, players, myTeam } = startSolo(4, memory(), seed).view();
+    seats.add(me);
+    assert.deepEqual(players.filter((j) => j.team === myTeam).map((j) => j.name).sort(), ['Compañero', 'Vos']);
+  }
+  assert.equal(seats.size, 4);
+});
+
+test('bots do not play for the person, nor in a game that was left', async () => {
+  const store = memory();
+  let seed = 0;
+  const isMine = (v: PlayerView) => v.turn === v.me;
+  while (isMine(startSolo(4, store, seed).view())) seed++;
+  const session = startSolo(4, store, seed);
+  await assert.rejects(session.play({ type: 'discard', card: session.view().myHand[0]!.id }), InvalidMove);
+  const stop = session.onChange(() => assert.fail('it was left'));
+  stop();
+  forgetLocal(store);
+  await new Promise((resolve) => setTimeout(resolve, 500));
+  assert.equal(store.load(), null);
 });

@@ -2,6 +2,8 @@ import type { Move, PlayerView } from '../rules/index.ts';
 
 /** A game as the screen knows it, wherever it is actually running. */
 export interface Session {
+  /** Whether the players take turns on this screen, so each hand has to be hidden from the next one. */
+  readonly shared: boolean;
   /** What the player who is looking can see. */
   view(): PlayerView;
   /** Plays for the player who is looking. Rejects with `InvalidMove`, changing nothing, if the move is not legal. */

@@ -1,24 +1,46 @@
 import { CONFIG, computeResult, createDeck, createGame, legalMoves, play, viewFor } from '../rules/index.ts';
-import type { Card, Game, PlayerView, Weather } from '../rules/index.ts';
+import type { Card, Game, Move, PlayerView, Weather } from '../rules/index.ts';
+import { decide } from './bots.ts';
 import type { Session } from './session.ts';
 import { slot } from './storage.ts';
 import type { Slot } from './storage.ts';
 
-const savedGame = slot<Game>('game');
+/** With `human`, that player is the only person and bots play the rest. Without it, people pass the phone around. */
+type Saved = Game & { human?: number };
+const savedGame = slot<Saved>('game');
 
-/** A game that runs on this phone, passed around: the one looking is always the player in turn. */
-function localSession(game: Game, store: Slot<Game>): Session {
+/** A game that runs on this phone. Who is looking is the only person or, when it is passed around, the player in turn. */
+function localSession({ human, ...game }: Saved, store: Slot<Saved>): Session {
   const listeners = new Set<(view: PlayerView) => void>();
-  const view = () => viewFor(game, game.turn);
+  const view = () => viewFor(game, human ?? game.turn);
+  const advance = (player: number, move: Move) => {
+    game = play(game, player, move);
+    store.save(human === undefined ? game : { ...game, human });
+    for (const listener of listeners) listener(view());
+  };
+
+  let thinking = false;
+  /** Bots play until it is the person's turn. They stop if nobody is listening: the game was left or forgotten. */
+  async function playBots() {
+    if (human === undefined || thinking) return;
+    thinking = true;
+    while (listeners.size > 0 && game.phase === 'play' && game.turn !== human) {
+      const move = await decide(viewFor(game, game.turn));
+      if (listeners.size > 0) advance(game.turn, move);
+    }
+    thinking = false;
+  }
+
   return {
+    shared: human === undefined,
     view,
     async play(move) {
-      game = play(game, game.turn, move);
-      store.save(game);
-      for (const listener of listeners) listener(view());
+      advance(human ?? game.turn, move);
+      playBots();
     },
     onChange(listener) {
       listeners.add(listener);
+      playBots();
       return () => { listeners.delete(listener); };
     },
   };
@@ -27,9 +49,23 @@ function localSession(game: Game, store: Slot<Game>): Session {
 export function startLocal(
   names: string[],
   store = savedGame,
-  seed = crypto.getRandomValues(new Int32Array(1))[0]!,
+  seed = randomSeed(),
 ): Session {
-  const game = createGame(names, seed);
+  return begin(createGame(names, seed), store);
+}
+
+/** One person against bots. The person gets any seat, so they do not always play in the same place of the round. */
+export function startSolo(count: 2 | 4, store = savedGame, seed = randomSeed()): Session {
+  const human = (seed >>> 0) % count;
+  const names = count === 2 ? ['Rival', 'Rival'] : human < 2 ? [PARTNER, PARTNER, 'Rival 1', 'Rival 2'] : ['Rival 1', 'Rival 2', PARTNER, PARTNER];
+  names[human] = 'Vos';
+  return begin({ ...createGame(names, seed), human }, store);
+}
+
+const PARTNER = 'Compañero';
+const randomSeed = () => crypto.getRandomValues(new Int32Array(1))[0]!;
+
+function begin(game: Saved, store: Slot<Saved>): Session {
   store.save(game);
   return localSession(game, store);
 }
@@ -48,7 +84,7 @@ export function resumeLocal(store = savedGame): Session | null {
 export const forgetLocal = (store = savedGame): void => store.save(null);
 
 /** Earlier versions had other weathers. New ones take their place, so the game does not run out of them. */
-function replaceRetired(game: Game): void {
+function replaceRetired(game: Saved): void {
   const retired = ['sun', 'wind', 'winter'];
   const isRetired = (w: string | null) => w !== null && retired.includes(w);
   const { deck, card } = game.weather!;
@@ -61,7 +97,7 @@ function replaceRetired(game: Game): void {
 }
 
 /** Whether this version understands a saved game: its shape, its cards and its weather. */
-function isReadable(game: Game): boolean {
+function isReadable(game: Saved): boolean {
   try {
     const known = new Map(createDeck().map((c) => [c.id, c]));
     const cards = [...game.players.flatMap((j) => [...j.hand, ...j.deck]), ...game.board.map((a) => a.card)];
@@ -76,6 +112,7 @@ function isReadable(game: Game): boolean {
     viewFor(game, game.turn);
     return Array.isArray(game.events)
       && cards.every(isKnown)
+      && (game.human === undefined || game.human in game.players)
       && (game.playsLeft === undefined || game.playsLeft > 0)
       && [...deck, ...(card ? [card] : [])].every((w) => weathers.includes(w))
       && Number.isFinite(forests.native.points + forests.exotic.points)
