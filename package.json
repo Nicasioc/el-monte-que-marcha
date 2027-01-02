@@ -16,6 +16,9 @@
   "devDependencies": {
     "@fontsource/archivo": "^6.0.2",
     "@fontsource/baloo-2": "^6.0.2",
+    "@fontsource/chango": "^6.0.0",
+    "@fontsource/fredoka": "^6.0.1",
+    "@fontsource/protest-strike": "^6.0.2",
     "@types/node": "^26.6.12",
     "playwright-core": "1.63.0",
     "typescript": "^7.1.2",

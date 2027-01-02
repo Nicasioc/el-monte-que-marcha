@@ -1,7 +1,11 @@
 import '@fontsource/baloo-2/latin-800.css';
 import '@fontsource/archivo/latin-400.css';
 import '@fontsource/archivo/latin-600.css';
+import '@fontsource/chango/latin-400.css';
+import '@fontsource/fredoka/latin-600.css';
+import '@fontsource/protest-strike/latin-400.css';
 import './style.css';
+import './looks.css';
 import {
   CONFIG, InvalidMove, TEAMS, computeResult, legalMoves, boardAfter, freeSpots, areNeighbours, lastMoveEvents, actionPoints,
 } from '../rules/index.ts';
@@ -9,9 +13,11 @@ import type { Card, Tree, Weather, Team, GameEvent, Move, PlayerView } from '../
 import { forgetLocal, resumeLocal, startLocal } from '../session/local.ts';
 import type { Session } from '../session/session.ts';
 import { slot } from '../session/storage.ts';
-import { forestOutline, lastTouched, cardArt, teamCardArt, boardSpot, boardTree, definitions, handCard, planMark, weatherArt, cardBack, svg } from './cards.ts';
+import { forestOutline, lastTouched, cardArt, boardSpot, boardTree, definitions, handCard, planMark, weatherArt, cardBack, svg } from './cards.ts';
 import { createBoard } from './board.ts';
 import type { Rect } from './board.ts';
+import { LOOKS, cover, scene } from './looks.ts';
+import type { Look } from './looks.ts';
 import { createStage } from './stage.ts';
 import { sinceLastTurn, stepsBetween } from './steps.ts';
 
@@ -41,6 +47,48 @@ const settings = ((): Settings => {
   const s = settingsSlot.load();
   return s?.names?.length === 4 ? s : { count: 4, names: ['', '', '', ''], hideHands: true };
 })();
+
+// ---------- Looks being compared ----------
+const lookInUrl = () => LOOKS.find((l) => `#${l}` === location.hash) ?? LOOKS[0];
+let look: Look = lookInUrl();
+function wear(next: Look) {
+  look = next;
+  document.documentElement.dataset.look = look;
+  document.querySelectorAll<HTMLAnchorElement>('#looks a').forEach((a) => {
+    a.toggleAttribute('aria-current', a.hash === `#${look}`);
+  });
+}
+addEventListener('hashchange', () => {
+  wear(lookInUrl());
+  app.replaceChildren();
+  draw();
+  board.recenter(false);
+});
+document.querySelector('#looks')!.addEventListener('click', (e) => {
+  const a = (e.target as Element).closest('a');
+  if (!a) return;
+  e.preventDefault();
+  location.hash = a.hash;
+});
+
+/** Redraws what is under the board only when it changes, so that its movement goes on. */
+function drawScene(v: PlayerView) {
+  const game = app.querySelector<HTMLElement>('.game')!;
+  const winner = v.phase === 'end' && v.result ? v.result.winner : null;
+  const weather = v.weather?.card ?? null;
+  const key = [look, weather, winner].join();
+  const old = game.querySelector<HTMLElement>('.scene')!;
+  game.dataset.weather = weather ?? 'none';
+  game.dataset.team = winner && winner !== 'tie' ? winner : v.players[activePlayer(v)]!.team;
+  game.classList.toggle('ended', !!winner);
+  game.classList.toggle('covered', covered && !busy && !winner);
+  if (old.dataset.key === key) return;
+  const fresh = document.createElement('div');
+  fresh.className = 'scene';
+  fresh.dataset.key = key;
+  fresh.innerHTML = scene(look, weather, winner);
+  old.replaceWith(fresh);
+}
 
 // ---------- Screen state ----------
 let session: Session | null = null;
@@ -253,12 +301,13 @@ function draw() {
     return;
   }
   if (!app.querySelector('.game')) {
-    app.innerHTML = `<main class="game"><header></header><section class="field"><p class="notice" role="status"></p>
+    app.innerHTML = `<main class="game"><div class="scene"></div><header></header><section class="field"><p class="notice" role="status"></p>
       <button class="recenter" type="button">Centrar</button></section><section class="hand"></section></main>`;
     app.querySelector('.field')!.prepend(board.svg, stage.field);
   }
   stage.clear();
-  board.setTopMargin(settings.hideHands ? 6 : 46);
+  drawScene(v);
+  board.setTopMargin(settings.hideHands ? 24 : 58);
   const after = proposal ? boardAfter(v, proposal) : v.board;
   app.querySelector('header')!.innerHTML = header(v);
   app.querySelector('.notice')!.textContent = (settings.hideHands && !busy ? [] : news(v)).map((e) => narrate(e, v)).filter(Boolean).join(' ');
@@ -279,15 +328,18 @@ function activePlayer(v: PlayerView): number {
   return busy && move && 'player' in move ? move.player : v.turn;
 }
 
+/** How far the front between the two teams has moved, from -1 to 1. */
+const share = (a: number, b: number) => (a + b ? (a - b) / (a + b) : 0).toFixed(2);
+
 function header(v: PlayerView): string {
   const now = computeResult(v.board).forests;
-    const active = activePlayer(v);
+  const active = activePlayer(v);
   const side = (team: Team) => {
     const names = v.players.map((j, i) => j.team === team
       ? `<li${i === active && v.phase !== 'end' ? ' class="active" aria-current="true"' : ''}>${html(j.name)}</li>` : '').join('');
     return `<div class="side ${team}"><div><p>${TEAM_NAME[team]}</p><ul>${names}</ul></div><b>${now[team].points}</b></div>`;
   };
-  return `<div class="score">${side('native')}${side('exotic')}<button class="help" type="button" aria-label="Reglas y opciones">?</button></div>
+  return `<div class="score" style="--share:${share(now.native.points, now.exotic.points)}">${side('native')}${side('exotic')}<button class="help" type="button" aria-label="Reglas y opciones">?</button></div>
     ${v.weather ? weatherBar(v, v.weather) : ''}`;
 }
 
@@ -295,7 +347,7 @@ function weatherBar(v: PlayerView, { card: c, turnsLeft }: NonNullable<PlayerVie
   const [name, effect] = c ? WEATHER[c] : ['Sin clima', 'Por ahora no cambia nada.'];
   const last = turnsToGo(v) <= turnsLeft;
   const when = v.phase === 'end' ? '' : last ? 'Hasta el final' : turnsLeft === 1 ? 'Cambia en 1 turno' : `Cambia en ${turnsLeft} turnos`;
-  return `<div class="weather">${svg(c ? weatherArt(c) : cardBack)}<p><b>${name}.</b> ${effect}</p><span>${when}</span></div>`;
+  return `<div class="weather">${svg(c ? weatherArt(c) : cardBack)}<p><b>${name}<span class="sr-only">.</span></b> ${effect}</p><span>${when}</span></div>`;
 }
 
 const EVENT_ART: Partial<Record<GameEvent['type'], string>> = { water: 'water', pest: 'pest', fire: 'fire', transplant: 'transplant' };
@@ -342,7 +394,7 @@ function panel(v: PlayerView): string {
     const team = (e: Team) => v.players.filter((j) => j.team === e).map((j) => html(j.name)).join(' y ');
     const [a, b] = TEAMS.map((e) => forests[e].points).sort((x, y) => y - x);
     const byTrees = winner !== 'tie' && a === b;
-    return `<h2>${winner === 'tie' ? 'Empate' : `Ganaron las ${TEAM_NAME[winner]}`}, ${a} a ${b}</h2>
+    return `<h2 class="won">${winner === 'tie' ? 'Empate' : `Ganaron las ${TEAM_NAME[winner]}`}, <b>${a} a ${b}</b></h2>
       <p>${byTrees ? 'Empataron en puntos y ganó el monte con más árboles. ' : ''}Nativas: ${team('native')}. Exóticas: ${team('exotic')}.</p>
       <div class="buttons"><button class="primary" data-action="again">Jugar otra vez</button><button class="soft" data-action="home">Cambiar jugadores</button></div>`;
   }
@@ -351,7 +403,7 @@ function panel(v: PlayerView): string {
   }
   const name = html(v.players[v.me]!.name);
   if (covered) {
-    return `<h2>Pasale el teléfono a ${name}</h2>${recap(v) || '<p>Nadie más tiene que mirar.</p>'}
+    return `<h2>Pasale el teléfono a <b>${name}</b></h2>${recap(v) || '<p>Nadie más tiene que mirar.</p>'}
       <div class="buttons"><button class="primary" data-action="reveal">Soy ${name}, ver mis cartas</button></div>`;
   }
   return `<div class="turn"><h2>${name}</h2><p class="team ${v.myTeam}">${TEAM_NAME[v.myTeam]}</p><p class="left">${turnsToGo(v) === 1 ? 'Último turno' : `Faltan ${turnsToGo(v)} turnos`}</p></div>
@@ -464,7 +516,8 @@ function drawBoard(v: PlayerView, trees: Tree[], marks: string) {
     forestOutline(t, v.board.filter((a) => forests[t].trees.includes(a.card.id)), proposal ? null : forests[t].points, v.board)).join('');
   const touched = covered && !busy ? sinceLastTurn(v).flatMap(treesIn) : [];
   const halos = trees.filter((a) => touched.includes(a.card.id)).map(lastTouched).join('');
-  board.draw(spots + cards + (covered && !busy ? halos : outlines) + marks, {
+  const shadows = trees.map((a) => `<rect class="shadow" x="${a.x * 100}" y="${a.y * 100}" width="100" height="100"/>`).join('');
+  board.draw(shadows + spots + cards + (covered && !busy ? halos : outlines) + marks, {
     x0: Math.min(...xs) - 1, x1: Math.max(...xs) + 1, y0: Math.min(...ys) - 1, y1: Math.max(...ys) + 1,
   });
 }
@@ -490,14 +543,9 @@ teach();
 
 // ---------- Home screen ----------
 function drawHome() {
-  // Two forests meeting, seen from above.
-  const edge = [3, 4, 2, 3, 4, 2];
-  const forest = edge.flatMap((n, y) => Array.from({ length: 6 }, (_, x) =>
-    `<g transform="translate(${x * 100} ${y * 100}) scale(1.006)">${teamCardArt(x < n ? 'native' : 'exotic')}</g>`)).join('');
   app.innerHTML = `<main class="home">
-    <div class="cover"><svg viewBox="0 0 600 600" preserveAspectRatio="xMidYMid slice" aria-hidden="true">${forest}</svg></div>
+    <div class="cover">${cover(look)}</div>
     <form>
-      <h1>El Monte que marcha</h1>
       <p>Nativas contra exóticas. Gana el equipo que forme el monte más fuerte.</p>
       <fieldset class="count"><legend>¿Cuántos juegan?</legend>${[2, 4].map((n) =>
         `<label><input type="radio" name="count" id="count-${n}" value="${n}"${n === settings.count ? ' checked' : ''}><span>${n}</span></label>`).join('')}</fieldset>
@@ -585,4 +633,5 @@ function quit() {
   enter(null);
 }
 
+wear(look);
 enter(resumeLocal());
