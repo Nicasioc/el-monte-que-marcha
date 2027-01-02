@@ -20,6 +20,7 @@ npm run screenshots # the card gallery on a phone and on a computer, in screensh
 - The README presents the game as it is today. No history, plans or working notes there.
 - Drawings are one SVG per card in `src/web/cards`; replacing a file changes the card.
 - Everything on the screen has to tell the player something. If it is not clear what, take it out.
+- Before adding or changing anything a player sees, check it against `docs/ux.md`.
 - After touching a drawing, run `npm run screenshots`, look at them and fix what is hard to read before showing them.
   They need Chromium: `npx playwright-core install chromium`, or an existing one in `CHROMIUM_PATH`.
 
