@@ -73,7 +73,9 @@ header::after { top: calc(100% - 9px); mask: var(--fringe-native-down) 0 0 / 120
 .score .exotic > b { background-image: var(--crown-exotic); color: #0f3436; text-shadow: 0 0 6px #fff, 0 0 4px #fff; }
 .team.native { background: var(--native); color: var(--ink); }
 .team.exotic { background: var(--exotic); color: #fff; }
-.help:not(.soft) { width: 44px; padding: 0; font-weight: 600; font-size: 18px; }
+.menu-button { flex: none; width: 44px; padding: 0; display: grid; place-items: center; }
+.menu-button svg { width: 24px; }
+.menu-button path { stroke: #fff; stroke-width: 2.6; stroke-linecap: round; }
 
 .weather { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 4px 12px 10px; font-size: 14px; line-height: 1.25; }
 .weather svg { flex: none; width: 48px; border-radius: 10px; }
@@ -166,6 +168,8 @@ header::after { top: calc(100% - 9px); mask: var(--fringe-native-down) 0 0 / 120
 .team { flex: none; padding: 3px 10px; border-radius: 6px; font-size: 14px; font-weight: 600; }
 .cards { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 8px; }
 .cards button { padding: 0; font-size: 13px; line-height: 1.7; }
+/* The line of the name is there for the trees too, so that every hand takes the same room. */
+.cards button > span { display: block; min-height: 1.7em; }
 .cards svg { display: block; width: 100%; margin-bottom: 6px; border-radius: 10px; }
 /* The chosen card comes out of the hand. */
 .cards [aria-pressed=true] { color: #fff; font-weight: 600; }
@@ -174,6 +178,7 @@ header::after { top: calc(100% - 9px); mask: var(--fringe-native-down) 0 0 / 120
 /* Bots are playing: the hand can be read but not touched. */
 .cards.resting button { opacity: .55; cursor: default; }
 .action .primary { width: 100%; }
+.skip { text-align: center; }
 .action { min-height: 56px; display: grid; align-items: center; text-align: center; }
 
 /* The weather: the ground goes with the board and what falls stays on the screen. */
@@ -256,8 +261,11 @@ dialog summary { min-height: 44px; padding: 10px 0; font-weight: 600; cursor: po
 dialog details { margin-top: 4px; border-top: 1px solid #cfd6d1; }
 dialog details:first-of-type { margin-top: 16px; }
 dialog details > :nth-child(2) { margin-top: 0; }
-#quit-question { margin-top: 18px; }
-#quit-question .buttons { margin-top: 12px; }
+/* The menu hangs from its button, which is always in the top right corner. */
+#menu { inset: 58px 8px auto auto; width: auto; padding: 0; overflow: hidden; }
+#menu button { display: block; width: 100%; border-radius: 0; text-align: left; }
+#menu button + button { border-top: 1px solid #cfd6d1; }
+#menu :focus-visible { outline-offset: -3px; }
 dialog form { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
 
 @media (min-width: 760px) {
