@@ -187,6 +187,7 @@ function applyToBoard(p: Table, player: number, card: Card, move: Move): GameEve
     case 'water':
     case 'pest': {
       const tree = findTree(p, move.tree);
+      if (tree.burnt) throw new InvalidMove('Water and pest do nothing to a burnt tree.');
       if (move.type === 'water') tree.waterings += weather === 'drought' ? 0 : actionPoints('water', weather);
       else tree.pests += actionPoints('pest', weather);
       return { type: move.type, player, tree: move.tree };
@@ -258,10 +259,10 @@ export function legalMoves(p: Game | PlayerView): Move[] {
         }
       });
     } else {
-      for (const a of p.board) {
+      for (const a of p.board.filter((b) => !b.burnt)) {
         const tree = a.card.id;
         if (type !== 'fire') moves.push({ type, card, tree });
-        else if (!a.burnt) {
+        else {
           const neighbours = fireReach(p, a);
           if (neighbours.length === 0) moves.push({ type, card, tree });
           for (const v of neighbours) moves.push({ type, card, tree, other: v.card.id });

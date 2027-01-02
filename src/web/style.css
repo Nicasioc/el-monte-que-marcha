@@ -145,7 +145,8 @@ header::after { top: calc(100% - 9px); mask: var(--fringe-native-down) 0 0 / 120
 @keyframes breathe { from { opacity: .75; } }
 .spot rect { rx: 42px; fill: rgb(255 255 255 / .34); stroke: var(--ink); stroke-width: 2.5; stroke-dasharray: 8 6; }
 .spot path { stroke: var(--ink); stroke-width: 6; stroke-linecap: round; }
-.board :focus-visible { outline: none; }
+/* Browsers also outline what is clicked inside a drawing. With the keyboard, each thing shows its own frame. */
+.board :focus { outline: none; }
 .spot:focus-visible rect { stroke-width: 7; stroke-dasharray: none; }
 .card:focus-visible .ring { stroke: #fff; stroke-width: 7; }
 

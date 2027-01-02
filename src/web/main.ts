@@ -423,6 +423,9 @@ const MOVE_LABEL: Record<Move['type'], string> = {
 
 function hint(v: PlayerView): string {
   const c = v.myHand.find((m) => m.id === card);
+  if (c && ['water', 'pest', 'fire'].includes(c.type) && v.board.every((a) => a.burnt)) {
+    return 'No hay árboles sin quemar. Elegí otra carta.';
+  }
   switch (c?.type) {
     case undefined: return askForCard(v);
     case 'tree': return '<b>Plantar.</b> Si toca a otros de tu equipo, suman juntos. Tocá un lugar libre.';
@@ -468,7 +471,7 @@ function drawBoard(v: PlayerView, trees: Tree[], marks: string) {
     const first = v.board.find((a) => a.card.id === marked[0])!;
     v.board.filter((a) => a === first || (!a.burnt && areNeighbours(a, first))).forEach((a) => eligible.add(a.card.id));
   } else if (active && (type === 'water' || type === 'pest' || type === 'fire')) {
-    v.board.filter((a) => type !== 'fire' || !a.burnt).forEach((a) => eligible.add(a.card.id));
+    v.board.filter((a) => !a.burnt).forEach((a) => eligible.add(a.card.id));
   } else if (active && type === 'transplant' && v.weather?.card !== 'mud' && trees.length > 1) {
     const first = !proposal && trees.find((a) => a.card.id === marked[0]);
     for (const a of trees) if (!first || a === first || areNeighbours(a, first)) eligible.add(a.card.id);
