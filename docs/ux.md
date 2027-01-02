@@ -54,10 +54,11 @@ Color never goes alone: shape, place or text says the same, as the round and spi
 - A sound says that something has just happened: a move, a weather that comes up, your turn after the others played, the
   end, someone who comes into an online game, its start, or a tap that did something. What it says is also on the screen.
 - It is heard when the card lands or starts its work, and lasts two seconds at most. Skipping cuts it.
-- Only the end can last longer, up to five seconds. The music is silent meanwhile.
+- Only the end can last longer, up to five seconds.
 - Taps are short and quieter than moves, because they repeat. A tap that does nothing is silent.
-- Behind it all there is a piano, barely heard. It is the only sound that says nothing, so it stays far quieter than the
-  moves and never changes with the game: nobody has to wonder what it means.
+- Behind a game there is a piano, barely heard. It stops when the game ends, and there is none before it starts. It is
+  the only sound that says nothing, so it stays far quieter than the moves and never changes with the game: nobody has
+  to wonder what it means.
 - There is no other background noise and no voices.
 - The menu takes out the music alone or mutes it all, and the phone remembers. Nothing is heard with the game hidden.
 

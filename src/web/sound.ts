@@ -20,6 +20,7 @@ export function createSound(on: boolean, withMusic: boolean) {
   const buffers = new Map<string, AudioBuffer>();
   const playing = new Set<GainNode>();
   const asked = new Set<string>();
+  let inGame = false;
   let music: { source: AudioBufferSourceNode; gain: GainNode } | null = null;
 
   /** Gets the files ready before the first tap, so that it is heard too. What is turned off is not downloaded. */
@@ -54,11 +55,12 @@ export function createSound(on: boolean, withMusic: boolean) {
     else if (on) context?.resume().catch(() => {});
   });
 
-  /** Starts or ends the music, little by little, as the player has it in the menu. */
+  /** Starts or ends the music, little by little. It is only heard during a game, if the player has it on in the menu. */
   function setMusic() {
     if (!context) return;
     const buffer = buffers.get('music');
-    if (on && withMusic && buffer && !music) {
+    const wanted = on && withMusic && inGame;
+    if (wanted && buffer && !music) {
       const { from, lasts, volume } = MUSIC;
       const source = new AudioBufferSourceNode(context, { buffer, loop: true, loopStart: from, loopEnd: from + lasts });
       const gain = new GainNode(context, { gain: 0 });
@@ -66,7 +68,7 @@ export function createSound(on: boolean, withMusic: boolean) {
       source.start(0, from);
       gain.gain.setTargetAtTime(volume, context.currentTime, 1);
       music = { source, gain };
-    } else if (!(on && withMusic) && music) {
+    } else if (!wanted && music) {
       music.gain.gain.setTargetAtTime(0, context.currentTime, 0.2);
       music.source.stop(context.currentTime + 1.5);
       music = null;
@@ -81,22 +83,10 @@ export function createSound(on: boolean, withMusic: boolean) {
     source.connect(gain).connect(context.destination);
     playing.add(gain);
     source.onended = () => playing.delete(gain);
-    const at = context.currentTime + delay / 1000;
-    source.start(at);
-    // The end has the piano for itself.
-    if (music && (name === 'win' || name === 'lose')) {
-      const { gain: volume } = music.gain;
-      volume.cancelScheduledValues(0);
-      volume.setTargetAtTime(0, context.currentTime, 0.1);
-      volume.setTargetAtTime(MUSIC.volume, at + buffer.duration, 1);
-    }
+    source.start(context.currentTime + delay / 1000);
   }
   function stop() {
-    if (playing.size === 0) return;
-    const now = context!.currentTime;
-    for (const gain of playing) gain.gain.setTargetAtTime(0, now, 0.03);
-    music?.gain.gain.cancelScheduledValues(now);
-    music?.gain.gain.setTargetAtTime(MUSIC.volume, now, 1);
+    for (const gain of playing) gain.gain.setTargetAtTime(0, context!.currentTime, 0.03);
   }
 
   return {
@@ -110,6 +100,11 @@ export function createSound(on: boolean, withMusic: boolean) {
     set on(value: boolean) {
       on = value;
       if (on) { load(); wake(); } else { stop(); setMusic(); }
+    },
+    /** Whether a game is being played: not before it starts, nor once it ends. */
+    set inGame(value: boolean) {
+      inGame = value;
+      setMusic();
     },
     get music() { return withMusic; },
     set music(value: boolean) {

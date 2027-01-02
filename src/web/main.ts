@@ -105,6 +105,7 @@ function enter(next: Session | null) {
   covered = hidesHands();
   queue = [];
   sound.stop();
+  sound.inGame = view?.phase === 'play';
   stage.clear();
   busy = expectingMine = false;
   clearSelection();
@@ -149,6 +150,7 @@ async function show(next: PlayerView, mine: boolean) {
   if (passing) covered = hidesHands();
   if (!steps) {
     sound.stop();
+    sound.inGame = next.phase === 'play';
     clearSelection();
     view = next;
     draw();
@@ -174,6 +176,7 @@ async function show(next: PlayerView, mine: boolean) {
     board.zoomBack();
     if (event.type === 'end') {
       const { winner } = next.result!;
+      sound.inGame = false;
       sound.play(session?.shared || winner === 'tie' || winner === next.myTeam ? 'win' : 'lose', 300);
       stage.finale(TEAMS.map((e) => next.result!.forests[e].trees), next.board.map((a) => a.card.id));
     } else if (event.type !== 'weather') {
