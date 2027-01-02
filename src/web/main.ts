@@ -96,6 +96,11 @@ function skip() {
   stage.skip();
 }
 
+/** There is music on the home screen and during a game: not while waiting for others to come in, nor once a game ends. */
+function fitMusic() {
+  sound.musicHere = view ? view.phase === 'play' : !onlineDialog.open;
+}
+
 /** Moves the screen to a game, or to the home screen without one. */
 function enter(next: Session | null) {
   stopListening();
@@ -105,7 +110,7 @@ function enter(next: Session | null) {
   covered = hidesHands();
   queue = [];
   sound.stop();
-  sound.inGame = view?.phase === 'play';
+  fitMusic();
   stage.clear();
   busy = expectingMine = false;
   clearSelection();
@@ -150,9 +155,9 @@ async function show(next: PlayerView, mine: boolean) {
   if (passing) covered = hidesHands();
   if (!steps) {
     sound.stop();
-    sound.inGame = next.phase === 'play';
     clearSelection();
     view = next;
+    fitMusic();
     draw();
     return;
   }
@@ -176,7 +181,7 @@ async function show(next: PlayerView, mine: boolean) {
     board.zoomBack();
     if (event.type === 'end') {
       const { winner } = next.result!;
-      sound.inGame = false;
+      fitMusic();
       sound.play(session?.shared || winner === 'tie' || winner === next.myTeam ? 'win' : 'lose', 300);
       stage.finale(TEAMS.map((e) => next.result!.forests[e].trees), next.board.map((a) => a.card.id));
     } else if (event.type !== 'weather') {
@@ -788,6 +793,7 @@ function join(code: string, name: string, count?: 2 | 4) {
 function ask(content: string) {
   onlineDialog.innerHTML = content;
   if (!onlineDialog.open) onlineDialog.showModal();
+  fitMusic();
 }
 
 function waitingRoom(names: string[], seats: number): string {

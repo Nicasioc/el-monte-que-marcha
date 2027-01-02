@@ -56,9 +56,9 @@ Color never goes alone: shape, place or text says the same, as the round and spi
 - It is heard when the card lands or starts its work, and lasts two seconds at most. Skipping cuts it.
 - Only the end can last longer, up to five seconds.
 - Taps are short and quieter than moves, because they repeat. A tap that does nothing is silent.
-- Behind a game there is a piano, barely heard. It stops when the game ends, and there is none before it starts. It is
-  the only sound that says nothing, so it stays far quieter than the moves and never changes with the game: nobody has
-  to wonder what it means.
+- On the home screen and behind a game there is a piano, barely heard. It stops when the game ends, and there is none
+  while waiting for others to come in online. It is the only sound that says nothing, so it stays far quieter than the
+  moves and never changes with the game: nobody has to wonder what it means.
 - There is no other background noise and no voices.
 - The menu takes out the music alone or mutes it all, and the phone remembers. Nothing is heard with the game hidden.
 
