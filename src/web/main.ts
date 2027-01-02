@@ -8,6 +8,8 @@ import {
 } from '../rules/index.ts';
 import type { Card, Tree, Weather, Team, GameEvent, Move, PlayerView } from '../rules/index.ts';
 import { forgetLocal, resumeLocal, startLocal, startSolo } from '../session/local.ts';
+import { SERVER, onlineGame, playOnline, rememberOnline } from '../session/online.ts';
+import { isSecret, newSecret } from '../session/protocol.ts';
 import type { Session } from '../session/session.ts';
 import { slot } from '../session/storage.ts';
 import { outlines, cardArt, boardSpot, boardTree, definitions, handCard, planMark, treeShadow, weatherArt, cardBack, svg } from './cards.ts';
@@ -21,6 +23,7 @@ const app = document.querySelector<HTMLDivElement>('#app')!;
 const rulesDialog = document.querySelector<HTMLDialogElement>('#rules')!;
 const menuDialog = document.querySelector<HTMLDialogElement>('#menu')!;
 const quitDialog = document.querySelector<HTMLDialogElement>('#quit')!;
+const onlineDialog = document.querySelector<HTMLDialogElement>('#online')!;
 document.body.insertAdjacentHTML('afterbegin', definitions);
 
 const html = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -39,12 +42,16 @@ const WEATHER: Record<Weather, [name: string, effect: string]> = {
 };
 
 // ---------- What this phone remembers ----------
-type Settings = { taught?: boolean; solo?: boolean; count: 2 | 4; names: string[]; hideHands: boolean };
+type Mode = 'bots' | 'phone' | 'online';
+/** `solo` is how earlier versions saved whether the rivals were bots. */
+type Settings = { taught?: boolean; solo?: boolean; mode?: Mode; count: 2 | 4; names: string[]; hideHands: boolean };
 const settingsSlot = slot<Settings>('settings');
 const settings = ((): Settings => {
   const s = settingsSlot.load();
-  return s?.names?.length === 4 ? s : { solo: true, count: 4, names: ['', '', '', ''], hideHands: true };
+  return s?.names?.length === 4 ? s : { mode: 'bots', count: 4, names: ['', '', '', ''], hideHands: true };
 })();
+settings.mode ??= settings.solo ? 'bots' : 'phone';
+if (settings.mode === 'online' && !SERVER) settings.mode = 'bots';
 
 // ---------- Screen state ----------
 let session: Session | null = null;
@@ -61,16 +68,20 @@ let queue: { next: PlayerView; mine: boolean }[] = [];
 let busy = false;
 /** The phone goes to someone else once the move has been shown. */
 let passing = false;
+/** The connection of an online game, while there is one. */
+let online: { close(): void } | null = null;
+/** The server cannot be reached. */
+let offline = false;
 /** A confirmed move is on its way to the session. */
 let confirming = false;
 /** The next change is the move confirmed here, so its card leaves from the hand. */
 let expectingMine = false;
 
-/** Milliseconds to read what a bot did before the next thing happens. */
+/** Milliseconds to read what someone else did before the next thing happens. */
 const BOT_PAUSE = 1000;
 /** Only when the phone goes around is there a hand to hide. */
 const hidesHands = () => !!session?.shared && settings.hideHands;
-/** Bots are playing. */
+/** Someone else is playing. */
 const waiting = (v: PlayerView) => v.phase === 'play' && v.turn !== v.me;
 
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
@@ -179,8 +190,20 @@ function squareOf(selector: string): Rect | null {
 }
 
 function start() {
+  if (session?.again) {
+    session.again();
+    return;
+  }
+  if (settings.mode === 'online') {
+    join(newSecret(), onlineGame().name, settings.count);
+    return;
+  }
   const names = settings.names.slice(0, settings.count).map((n, i) => n.trim() || `Jugador ${i + 1}`);
-  enter(settings.solo ? startSolo(settings.count) : startLocal(names));
+  enter(settings.mode === 'bots' ? startSolo(settings.count) : startLocal(names));
+  welcome();
+}
+
+function welcome() {
   board.recenter(false);
   // The first time, the basics come before the first hand.
   if (!settings.taught) {
@@ -212,7 +235,7 @@ async function confirmMove() {
 }
 
 function selectCard(id: string) {
-  if (busy || !view || waiting(view)) return;
+  if (busy || confirming || !view || waiting(view)) return;
   const another = card !== id;
   clearSelection();
   if (another) {
@@ -226,7 +249,7 @@ function selectCard(id: string) {
 
 /** A tap on a free spot (`x,y`) or on a tree (its id). */
 function tap(target: string) {
-  if (!view || busy || covered || view.phase === 'end') return;
+  if (!view || busy || confirming || covered || view.phase === 'end') return;
   const possible = legalMoves(view);
 
   const mine = possible.filter((j) => 'card' in j && j.card === card);
@@ -415,7 +438,7 @@ function panel(v: PlayerView): string {
   }
   return `<div class="turn"><h2>${name}</h2><p class="team ${v.myTeam}">${TEAM_NAME[v.myTeam]}</p><p class="left">${turnsToGo(v) === 1 ? 'Último turno' : `Faltan ${turnsToGo(v)} turnos`}</p></div>
     <div class="cards${!session?.shared && (busy || waiting(v)) ? ' resting' : ''}" style="--n:${v.myHand.length > 4 ? 5 : 4}">${inOrder(v).map((c) => handCard(c, c.id === card, v.weather?.card)).join('')}</div>
-    <div class="action">${proposal
+    <div class="action">${offline ? `<p>Sin conexión. ${confirming ? 'Tu jugada sale sola cuando vuelva.' : 'Probando de nuevo…'}</p>` : proposal
       ? `<button class="primary" data-action="confirm">${proposal.type === 'fire' && proposal.other ? 'Quemar los dos' : MOVE_LABEL[proposal.type]}<small>${outcome(v, proposal)}</small></button>`
       : `<p>${busy ? 'Tocá la mesa para adelantar.' : waiting(v) ? `${html(v.players[v.turn]!.name)} está pensando.` : hint(v)}</p>`}</div>`;
 }
@@ -553,31 +576,44 @@ function drawHome() {
       <p>Nativas contra exóticas. Gana el equipo que forme el monte más fuerte.</p>
       <fieldset class="count"><legend>¿Cuántos juegan?</legend>${[2, 4].map((n) =>
         `<label><input type="radio" name="count" id="count-${n}" value="${n}"${n === settings.count ? ' checked' : ''}><span>${n}</span></label>`).join('')}</fieldset>
-      <fieldset class="count"><legend>¿Contra quién?</legend>${[['bots', 'Bots'], ['people', 'Personas']].map(([id, text]) =>
-        `<label><input type="radio" name="rivals" id="${id}" value="${id}"${(id === 'bots') === !!settings.solo ? ' checked' : ''}><span>${text}</span></label>`).join('')}</fieldset>
-      <p id="solo"${settings.solo && settings.count === 4 ? '' : ' hidden'}>Jugás con un compañero bot contra otros dos.</p>
-      <fieldset class="names shared"${settings.solo ? ' hidden' : ''}><legend>Nombres, en orden de mesa</legend>${settings.names.map((n, i) =>
-        `<input id="name-${i}" maxlength="12" autocomplete="off" aria-label="Jugador ${i + 1}" placeholder="Jugador ${i + 1}" value="${html(n)}"${i >= settings.count ? ' hidden' : ''}>`).join('')}<p id="pairs"${settings.count === 4 ? '' : ' hidden'}>Cada renglón es un equipo.</p></fieldset>
-      <label class="option shared"${settings.solo ? ' hidden' : ''}><input type="checkbox" id="hide-hands"${settings.hideHands ? ' checked' : ''}><span>Tapar las cartas entre turnos, para pasarse el teléfono</span></label>
-      <div class="buttons"><button class="primary">Empezar</button><button class="soft help" type="button">Cómo se juega</button></div>
+      <fieldset class="count modes"><legend>¿Cómo juegan?</legend>${MODES.map(([id, text]) =>
+        `<label><input type="radio" name="mode" id="${id}" value="${id}"${id === settings.mode ? ' checked' : ''}><span>${text}</span></label>`).join('')}</fieldset>
+      <p data-mode="bots" data-count="4">Jugás con un compañero bot contra otros dos.</p>
+      <p data-mode="online">Creás la partida y mandás un link. Cada uno juega en su teléfono.</p>
+      <fieldset class="names" data-mode="online"><input id="my-name" maxlength="12" autocomplete="nickname" aria-label="Tu nombre" placeholder="Tu nombre" value="${html(onlineGame().name)}"></fieldset>
+      <fieldset class="names" data-mode="phone"><legend>Nombres, en orden de mesa</legend>${settings.names.map((n, i) =>
+        `<input id="name-${i}" maxlength="12" autocomplete="off" aria-label="Jugador ${i + 1}" placeholder="Jugador ${i + 1}" value="${html(n)}"${i >= settings.count ? ' hidden' : ''}>`).join('')}<p data-count="4">Cada renglón es un equipo.</p></fieldset>
+      <label class="option" data-mode="phone"><input type="checkbox" id="hide-hands"${settings.hideHands ? ' checked' : ''}><span>Tapar las cartas entre turnos, para pasarse el teléfono</span></label>
+      <div class="buttons"><button class="primary" data-mode="bots phone">Empezar</button><button class="primary" data-mode="online">Crear la partida</button><button class="soft help" type="button">Cómo se juega</button></div>
     </form></main>`;
+  fitHome();
+}
+
+const MODES = ([['bots', 'Bots'], ['phone', 'Un teléfono'], ['online', 'En línea']] as const).filter(([id]) => id !== 'online' || SERVER);
+
+/** Leaves only what the chosen way to play needs. */
+function fitHome() {
+  app.querySelectorAll<HTMLElement>('[data-mode], [data-count]').forEach((el) => {
+    const { mode, count } = el.dataset;
+    el.hidden = (!!mode && !mode.split(' ').includes(settings.mode!)) || (!!count && Number(count) !== settings.count);
+  });
+  app.querySelectorAll<HTMLInputElement>('.names [id^=name-]').forEach((n, i) => { n.hidden = i >= settings.count; });
 }
 
 app.addEventListener('input', (e) => {
   const t = e.target as HTMLInputElement;
   if (t.name === 'count') {
     settings.count = t.value === '2' ? 2 : 4;
-    app.querySelectorAll<HTMLInputElement>('.names input').forEach((n, i) => { n.hidden = i >= settings.count; });
-    app.querySelector<HTMLElement>('#pairs')!.hidden = settings.count !== 4;
-  } else if (t.name === 'rivals') {
-    settings.solo = t.value === 'bots';
-    app.querySelectorAll<HTMLElement>('.shared').forEach((el) => { el.hidden = !!settings.solo; });
+  } else if (t.name === 'mode') {
+    settings.mode = t.value as Mode;
+  } else if (t.id === 'my-name') {
+    rememberOnline(null, t.value);
   } else if (t.id === 'hide-hands') {
     settings.hideHands = t.checked;
   } else if (t.id.startsWith('name-')) {
     settings.names[Number(t.id.slice('name-'.length))] = t.value;
   }
-  app.querySelector<HTMLElement>('#solo')!.hidden = !settings.solo || settings.count !== 4;
+  fitHome();
   settingsSlot.save(settings);
 });
 // Touching the board while something is being shown jumps to its end, and does nothing else.
@@ -623,12 +659,111 @@ app.addEventListener('click', (e) => {
 // The menu closes with whatever is chosen, and with a tap outside: its buttons cover it whole.
 menuDialog.addEventListener('click', () => menuDialog.close());
 document.querySelector('#menu-rules')!.addEventListener('click', () => rulesDialog.showModal());
-// Quitting deletes the game, so it is asked first.
-document.querySelector('#menu-quit')!.addEventListener('click', () => quitDialog.showModal());
+// Quitting deletes the game, or leaves the others waiting, so it is asked first.
+document.querySelector('#menu-quit')!.addEventListener('click', () => {
+  const [title, text, yes] = online
+    ? ['¿Salir de la partida?', 'Los demás te esperan. Podés volver con el mismo link.', 'Sí, salir']
+    : ['¿Terminar la partida?', 'Se borra y no se puede recuperar.', 'Sí, terminarla'];
+  document.querySelector('#quit-title')!.textContent = title!;
+  document.querySelector('#quit-text')!.textContent = text!;
+  document.querySelector('#quit-confirm')!.textContent = yes!;
+  quitDialog.showModal();
+});
 document.querySelector('#quit-confirm')!.addEventListener('click', quit);
 function quit() {
+  if (online) {
+    leaveOnline();
+    return;
+  }
   forgetLocal();
   enter(null);
 }
 
-enter(resumeLocal());
+// ---------- Online ----------
+/** Goes into an online game, with a dialog over the screen until everyone is there. Only who makes it says for how many. */
+function join(code: string, name: string, count?: 2 | 4) {
+  online?.close();
+  rememberOnline(code, name);
+  // The address is the link: reloading the page comes back to the game.
+  history.replaceState(null, '', `#${code}`);
+  offline = false;
+  ask('<h2>Conectando…</h2><div class="buttons"><button type="button" data-online="leave">Salir</button></div>');
+  online = playOnline({ code, key: onlineGame().key, name, ...(count && { count }) }, {
+    onWaiting: (names, seats) => ask(waitingRoom(names, seats)),
+    onStart(playing) {
+      onlineDialog.close();
+      enter(playing);
+      welcome();
+    },
+    onRefused(reason) {
+      const [text, button] = {
+        missing: ['Esa partida ya no existe. Pedí un link nuevo.', '<button type="button" class="primary" data-online="leave">Volver al inicio</button>'],
+        full: ['Ya están todos los jugadores.', '<button type="button" class="primary" data-online="leave">Volver al inicio</button>'],
+        version: ['Hay una versión nueva del juego.', '<button type="button" class="primary" data-online="reload">Recargar</button>'],
+      }[reason]!;
+      ask(`<h2>No se puede entrar</h2><p>${text}</p><div class="buttons">${button}</div>`);
+    },
+    onConnection(connected) {
+      offline = !connected;
+      const state = onlineDialog.querySelector('[role=status]');
+      if (state) state.textContent = offline ? 'Sin conexión. Probando de nuevo…' : '';
+      if (view && !busy && view.phase !== 'end') draw();
+    },
+  });
+}
+
+function ask(content: string) {
+  onlineDialog.innerHTML = content;
+  if (!onlineDialog.open) onlineDialog.showModal();
+}
+
+function waitingRoom(names: string[], seats: number): string {
+  const places = Array.from({ length: seats }, (_, i) => (names[i] === undefined ? '<li class="free">Falta</li>' : `<li>${html(names[i])}</li>`));
+  return `<h2>Esperando jugadores</h2><ul class="seats">${places.join('')}</ul>
+    ${seats === 4 ? '<p>Cada renglón es un equipo.</p>' : ''}<p role="status"></p>
+    <div class="buttons"><button type="button" class="primary" data-online="share">Mandar el link</button><button type="button" data-online="leave">Salir</button></div>`;
+}
+
+function invited(code: string) {
+  ask(`<h2>Te invitaron a jugar</h2><form id="invitation"><div class="names"><input id="guest-name" maxlength="12" autocomplete="nickname" aria-label="Tu nombre" placeholder="Tu nombre" value="${html(onlineGame().name)}"></div>
+    <button class="primary">Entrar</button><button type="button" data-online="leave">Ahora no</button></form>`);
+  onlineDialog.querySelector('form')!.addEventListener('submit', (e) => {
+    e.preventDefault();
+    join(code, onlineDialog.querySelector<HTMLInputElement>('#guest-name')!.value);
+  });
+}
+
+function leaveOnline() {
+  online?.close();
+  online = null;
+  offline = false;
+  rememberOnline(null);
+  history.replaceState(null, '', location.pathname + location.search);
+  onlineDialog.close();
+  // A game of this phone may have been left for the one of the link.
+  enter(resumeLocal());
+}
+
+// It only closes with its buttons.
+onlineDialog.addEventListener('cancel', (e) => e.preventDefault());
+onlineDialog.addEventListener('click', async (e) => {
+  const b = (e.target as Element).closest<HTMLButtonElement>('[data-online]');
+  if (b?.dataset.online === 'leave') leaveOnline();
+  if (b?.dataset.online === 'reload') location.reload();
+  if (b?.dataset.online !== 'share') return;
+  if (navigator.share) await navigator.share({ url: location.href }).catch(() => { /* closed without choosing */ });
+  else b.textContent = await navigator.clipboard.writeText(location.href).then(() => 'Link copiado', () => 'Copiá la dirección de esta página');
+});
+
+// Opening another link with the page already open.
+window.addEventListener('hashchange', () => location.reload());
+
+const invitation = location.hash.slice(1);
+const { code: current, name: myName } = onlineGame();
+if (SERVER && isSecret(invitation) && invitation !== current) {
+  drawHome();
+  invited(invitation);
+} else if (SERVER && current) {
+  drawHome();
+  join(current, myName);
+} else enter(resumeLocal());

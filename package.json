@@ -8,6 +8,7 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
+    "server": "node scripts/server.ts",
     "test": "node --test 'test/*.test.ts'",
     "typecheck": "tsc --noEmit",
     "simulate": "node scripts/simulate.ts",
@@ -17,10 +18,14 @@
     "@fontsource/archivo": "^6.0.2",
     "@fontsource/baloo-2": "^6.0.2",
     "@fontsource/chango": "^6.0.0",
+    "@neon/functions": "^0.12.2",
     "@types/node": "^26.6.12",
+    "@types/pg": "^8.23.1",
+    "@types/ws": "^8.18.2",
+    "pg": "^8.23.1",
     "playwright-core": "1.63.0",
-    "trystero": "^0.27.1",
     "typescript": "^7.1.2",
-    "vite": "^8.4.6"
+    "vite": "^8.4.6",
+    "ws": "^8.23.4"
   }
 }

@@ -1,12 +1,13 @@
 # El Monte que marcha
 
-Browser board game in plain TypeScript and SVG, built with Vite. No framework and no server.
+Browser board game in plain TypeScript and SVG, built with Vite. No framework. Only online games need a server.
 
 ## Commands
 
 ```sh
 npm run dev         # play it locally
-npm test            # rules tests
+npm run server      # the server of online games, for `npm run dev`; in memory, or in the Postgres of DATABASE_URL
+npm test            # with DATABASE_URL, the server is tested on that Postgres instead of in memory
 npm run typecheck
 npm run build       # static page in dist/
 npm run simulate    # automatic games to check the balance: [games]
@@ -41,13 +42,16 @@ worth to play last. Before changing a rule for its balance, check it with the on
 - `src/rules/config.ts`: every number that affects the balance.
 - `src/session`: what sits between the screen and a game. A `Session` gives the current view, takes moves and tells
   when something changes. `local.ts` runs the game on this phone and saves it, passed around or with bots in
-  every seat but one; online play goes here too. Bots play only while someone listens, and the screen sets the pace.
-- `src/session/room.ts`: the phones that opened the same link, connected straight to each other with Trystero. Public
-  relays only introduce them, and the code in the link is the key. There is no lobby. The phone that made the link is the
-  host and keeps what everyone shares; a phone that wakes up with its connections dead comes in again by itself.
-  `VITE_RELAYS` points to other relays, separated by commas, to try it without the public ones.
-- `src/connection`: `connection.html`, a page to try that connection between real phones. It is published, without a link
-  from the game, and goes away once the game is played online.
+  every seat but one. Bots play only while someone listens, and the screen sets the pace.
+- `src/session/online.ts`: a `Session` against the server. Connections are cut often, so it comes back by itself and sends
+  again the move that did not get there. `protocol.ts` is what both sides tell each other: raise `VERSION` when the
+  messages, the rules or the shape of `PlayerView` change, and phones with the old page are asked to reload.
+- `src/server`: the referee of online games, a WebSocket on Neon Functions with the rooms in the Postgres next to it. It
+  checks every move and sends each player only their `PlayerView`. There can be several copies and any of them can stop at
+  any time, so a room is only true in the database: `change` goes up with each write and a write over an older one fails.
+  A copy tells its own players at once and looks every second for what the others wrote. There is no lobby and no
+  accounts: the code in the link is the room, and a random key kept in each phone is the seat. `local.ts` is the same
+  server on this computer.
 - `src/bots`: how bots choose. `think.ts` only takes a `PlayerView`: it deals the hidden cards at random in ways that fit
   what was seen, plays those games to the end and keeps the move that wins the most. `model.ts` is a fast copy of the
   rules for that: a change in `src/rules` has to go there too, and a test fails if they differ.
@@ -65,8 +69,9 @@ worth to play last. Before changing a rule for its balance, check it with the on
   board, so it is a square that repeats without a seam; what falls stays still on the screen.
 - `src/gallery`: a page with every card in every state at three sizes, for development only: `gallery.html` under
   `npm run dev`. It draws with the same functions as the board, in `src/web/cards.ts`. A test fails if a card is missing.
-- `.github/workflows/pages.yml`: checks every pull request and publishes `main` to GitHub Pages. The site lives in a
-  subfolder, so asset paths have to stay relative.
+- `.github/workflows/pages.yml`: checks every pull request and publishes `main`: the server to Neon, with the secret
+  `NEON_API_KEY`, and then the page to GitHub Pages. The site lives in a subfolder, so asset paths have to stay relative.
+  Running it by hand on another branch publishes only the server, which is the same one that `main` uses.
 
 ## Rules that are easy to get wrong
 
