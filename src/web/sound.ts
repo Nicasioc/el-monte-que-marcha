@@ -1,6 +1,6 @@
 /**
  * One short sound for each thing that happens, and quieter ones for what the player touches. Browsers stay silent until
- * the first tap.
+ * the first tap. Behind it all, if the player wants it, a piano that is barely heard.
  */
 import type { Weather } from '../rules/index.ts';
 
@@ -9,22 +9,33 @@ export type Sound = 'plant' | 'water' | 'pest' | 'fire' | 'transplant' | 'turn' 
 
 const files = import.meta.glob<string>('./sounds/*.mp3', { query: '?url', import: 'default', eager: true });
 
-export function createSound(on: boolean) {
+/**
+ * The music repeats without a seam. Its file has a little of the other end on each side, in seconds, so that what the
+ * encoder adds to the ends stays out. A sound of a move is about six times as loud.
+ */
+const MUSIC = { from: 0.1, lasts: 64 * 60 / 58, volume: 0.16 };
+
+export function createSound(on: boolean, withMusic: boolean) {
   let context: AudioContext | null = null;
   const buffers = new Map<string, AudioBuffer>();
   const playing = new Set<GainNode>();
-  let loaded = false;
+  const asked = new Set<string>();
+  let music: { source: AudioBufferSourceNode; gain: GainNode } | null = null;
 
-  /** Gets the files ready before the first tap, so that it is heard too. A muted phone does not download them. */
+  /** Gets the files ready before the first tap, so that it is heard too. What is turned off is not downloaded. */
   function load() {
-    if (!on || loaded) return;
-    loaded = true;
+    if (!on) return;
     const decoder = new OfflineAudioContext(1, 1, 44100);
     for (const [path, url] of Object.entries(files)) {
       const name = path.slice(path.lastIndexOf('/') + 1, -'.mp3'.length);
+      if (asked.has(name) || (name === 'music' && !withMusic)) continue;
+      asked.add(name);
       fetch(url).then((r) => r.arrayBuffer()).then((data) => decoder.decodeAudioData(data))
         // Without a sound the game goes on the same.
-        .then((buffer) => buffers.set(name, buffer), () => {});
+        .then((buffer) => {
+          buffers.set(name, buffer);
+          if (name === 'music') setMusic();
+        }, () => {});
     }
   }
 
@@ -33,9 +44,34 @@ export function createSound(on: boolean) {
     context ??= new AudioContext();
     // A phone that was locked or took a call leaves it stopped.
     if (context.state !== 'running') context.resume().catch(() => {});
+    setMusic();
   }
   for (const type of ['pointerup', 'click', 'keydown']) document.addEventListener(type, wake, { capture: true });
   load();
+  // Nothing is heard from a pocket or behind another app.
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) context?.suspend().catch(() => {});
+    else if (on) context?.resume().catch(() => {});
+  });
+
+  /** Starts or ends the music, little by little, as the player has it in the menu. */
+  function setMusic() {
+    if (!context) return;
+    const buffer = buffers.get('music');
+    if (on && withMusic && buffer && !music) {
+      const { from, lasts, volume } = MUSIC;
+      const source = new AudioBufferSourceNode(context, { buffer, loop: true, loopStart: from, loopEnd: from + lasts });
+      const gain = new GainNode(context, { gain: 0 });
+      source.connect(gain).connect(context.destination);
+      source.start(0, from);
+      gain.gain.setTargetAtTime(volume, context.currentTime, 1);
+      music = { source, gain };
+    } else if (!(on && withMusic) && music) {
+      music.gain.gain.setTargetAtTime(0, context.currentTime, 0.2);
+      music.source.stop(context.currentTime + 1.5);
+      music = null;
+    }
+  }
 
   function start(name: Sound, delay: number) {
     const buffer = buffers.get(name);
@@ -61,7 +97,13 @@ export function createSound(on: boolean) {
     get on() { return on; },
     set on(value: boolean) {
       on = value;
-      if (on) { load(); wake(); } else stop();
+      if (on) { load(); wake(); } else { stop(); setMusic(); }
+    },
+    get music() { return withMusic; },
+    set music(value: boolean) {
+      withMusic = value;
+      load();
+      setMusic();
     },
   };
 }
