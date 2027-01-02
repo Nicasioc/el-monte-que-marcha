@@ -55,8 +55,7 @@ export function memoryStore(): Store {
 const LOOK = 1000;
 /**
  * Milliseconds without news before it stops looking for a room. Otherwise a page left open would keep the database awake
- * and use up the free hours of the month. It looks again when someone comes in, plays or
- * touches their phone here.
+ * and use up the free hours of the month. It looks again when someone comes in, plays or touches their phone here.
  */
 const QUIET = 15 * 60 * 1000;
 const TABLE = `create table if not exists rooms (
