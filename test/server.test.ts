@@ -7,13 +7,14 @@ import { legalMoves } from '../src/rules/index.ts';
 import type { PlayerView } from '../src/rules/index.ts';
 import { listen } from '../src/server/local.ts';
 import { memoryStore, postgresStore } from '../src/server/store.ts';
+import { PUBLISHED } from '../src/session/config.ts';
 import { VERSION, newSecret } from '../src/session/protocol.ts';
 import type { Reply, Request } from '../src/session/protocol.ts';
 
-/** VITE_SERVER tests the one that is published. Without it, two copies over the same games, because that is how it can run. */
-const { DATABASE_URL, VITE_SERVER: SERVER } = process.env;
+/** With TEST_PUBLISHED, the one that is published. Without it, two copies over the same games, because that is how it can run. */
+const { DATABASE_URL, TEST_PUBLISHED } = process.env;
 const shared = memoryStore();
-const servers = SERVER ? [SERVER, SERVER] : await Promise.all([1, 2].map(async () => {
+const servers = TEST_PUBLISHED ? [PUBLISHED, PUBLISHED] : await Promise.all([1, 2].map(async () => {
   const pool = DATABASE_URL ? new Pool({ connectionString: DATABASE_URL }) : null;
   const server = listen(pool ? postgresStore(pool) : shared, 0);
   await once(server, 'listening');

@@ -9,7 +9,7 @@ How online games work, where they run and what to do when something goes wrong.
 | The page | GitHub Pages |
 | The server | The function `play` of the Neon project `el-monte-que-marcha`, in `aws-us-east-1` |
 | The games | The table `rooms` of the Postgres in that project, which the server creates by itself |
-| The address of the server | `VITE_SERVER`, in `.env.production` and `.env.development`. Without it, the page does not offer online games |
+| The address of the server | `src/session/config.ts`. It is public, because the page carries it |
 | The key to publish it | The secret `NEON_API_KEY` of the repository, which only reaches that project |
 
 Neon Functions are not in every region: `aws-sa-east-1`, which is closer to the players, does not have them.

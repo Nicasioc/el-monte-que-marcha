@@ -1,12 +1,13 @@
 import { InvalidMove } from '../rules/index.ts';
 import type { Move, PlayerView } from '../rules/index.ts';
+import { LOCAL, PUBLISHED } from './config.ts';
 import { VERSION, newSecret } from './protocol.ts';
 import type { Hello, Refusal, Reply, Request } from './protocol.ts';
 import type { Session } from './session.ts';
 import { slot } from './storage.ts';
 
-/** Where the server is. Without it there is no online game to offer. */
-export const SERVER: string | undefined = import.meta.env?.VITE_SERVER;
+/** `npm run dev` plays against the server of this computer. */
+const SERVER = import.meta.env?.DEV ? LOCAL : PUBLISHED;
 
 /** The game this phone is in, and the key that proves which seat is its own in any of them. */
 type Remembered = { key: string; code: string | null; name: string };
@@ -37,7 +38,7 @@ const RETRY = { first: 300, longest: 5000 };
  * Plays in a game of the server. The connection is cut every few minutes, and when the phone sleeps, so it comes back by
  * itself: the server sends the game as it is, and a move that did not get there is sent again.
  */
-export function playOnline(hello: Omit<Hello, 'type' | 'version'>, events: OnlineEvents, server = SERVER!): { close(): void } {
+export function playOnline(hello: Omit<Hello, 'type' | 'version'>, events: OnlineEvents, server = SERVER): { close(): void } {
   const listeners = new Set<(view: PlayerView) => void>();
   let socket: WebSocket | null = null;
   let latest: { view: PlayerView; at: string } | null = null;

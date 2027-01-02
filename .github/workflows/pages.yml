@@ -50,7 +50,9 @@ jobs:
       # Whole games against what was just published, before the page uses it.
       # Neon says the previous version can go on answering for about a minute, and a game does not survive the change here.
       - run: sleep 75
-      - run: node --env-file=.env.production --test test/server.test.ts
+      - run: node --test test/server.test.ts
+        env:
+          TEST_PUBLISHED: 1
 
   # Publishes main to GitHub Pages. The repository setting Pages > Source has to be "GitHub Actions".
   deploy:

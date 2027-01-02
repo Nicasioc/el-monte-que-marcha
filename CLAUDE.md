@@ -47,6 +47,7 @@ worth to play last. Before changing a rule for its balance, check it with the on
 - `src/session/online.ts`: a `Session` against the server. Connections are cut often, so it comes back by itself and sends
   again the move that did not get there. `protocol.ts` is what both sides tell each other: raise `VERSION` when the
   messages, the rules or the shape of `PlayerView` change, and phones with the old page are asked to reload.
+  `config.ts` has the address of the server, which is public. The repository has no `.env` files, and git ignores them.
 - `src/server`: the referee of online games, a WebSocket on Neon Functions with the games in the Postgres next to it. It
   checks every move and sends each player only their `PlayerView`. Read `docs/server.md` before changing it, and keep it
   up to date: messages, limits, several copies at once, publishing and what to do when it fails. `local.ts` is the same
