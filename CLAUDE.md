@@ -42,6 +42,12 @@ worth to play last. Before changing a rule for its balance, check it with the on
 - `src/session`: what sits between the screen and a game. A `Session` gives the current view, takes moves and tells
   when something changes. `local.ts` runs the game on this phone and saves it, passed around or with bots in
   every seat but one; online play goes here too. Bots play only while someone listens, and the screen sets the pace.
+- `src/session/room.ts`: the phones that opened the same link, connected straight to each other with Trystero. Public
+  relays only introduce them, and the code in the link is the key. There is no lobby. The phone that made the link is the
+  host and keeps what everyone shares; a phone that wakes up with its connections dead comes in again by itself.
+  `VITE_RELAYS` points to other relays, separated by commas, to try it without the public ones.
+- `src/connection`: `connection.html`, a page to try that connection between real phones. It is published, without a link
+  from the game, and goes away once the game is played online.
 - `src/bots`: how bots choose. `think.ts` only takes a `PlayerView`: it deals the hidden cards at random in ways that fit
   what was seen, plays those games to the end and keeps the move that wins the most. `model.ts` is a fast copy of the
   rules for that: a change in `src/rules` has to go there too, and a test fails if they differ.
