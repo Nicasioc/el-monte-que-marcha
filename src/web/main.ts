@@ -19,6 +19,8 @@ import { sinceLastTurn, stepsBetween } from './steps.ts';
 
 const app = document.querySelector<HTMLDivElement>('#app')!;
 const rulesDialog = document.querySelector<HTMLDialogElement>('#rules')!;
+const menuDialog = document.querySelector<HTMLDialogElement>('#menu')!;
+const quitDialog = document.querySelector<HTMLDialogElement>('#quit')!;
 document.body.insertAdjacentHTML('afterbegin', definitions);
 
 const html = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
@@ -170,7 +172,6 @@ function start() {
   if (!settings.taught) {
     settings.taught = true;
     settingsSlot.save(settings);
-    askToQuit(false);
     rulesDialog.showModal();
   }
 }
@@ -320,7 +321,7 @@ function header(v: PlayerView): string {
       ? `<li${i === active && v.phase !== 'end' ? ' class="active" aria-current="true"' : ''}>${html(j.name)}</li>` : '').join('');
     return `<div class="side ${team}"><div><p>${TEAM_NAME[team]}</p><ul>${names}</ul></div><b>${now[team].points}</b></div>`;
   };
-  return `<div class="score">${side('native')}${side('exotic')}<button class="help" type="button" aria-label="Reglas y opciones">?</button></div>
+  return `<div class="score">${side('native')}${side('exotic')}<button class="menu-button" type="button" aria-label="Menú" aria-haspopup="dialog"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6H21M3 12H21M3 18H21"/></svg></button></div>
     ${v.weather ? weatherBar(v, v.weather) : ''}`;
 }
 
@@ -380,7 +381,8 @@ function panel(v: PlayerView): string {
       <div class="buttons"><button class="primary" data-action="again">Jugar otra vez</button><button class="soft" data-action="home">Cambiar jugadores</button></div>`;
   }
   if (busy && (covered || passing)) {
-    return `<h2>Jugó ${html(v.players[activePlayer(v)]!.name)}</h2><p>Tocá la mesa para adelantar.</p>`;
+    // Who played and what is already over the board.
+    return '<p class="skip">Tocá la mesa para adelantar.</p>';
   }
   const name = html(v.players[v.me]!.name);
   if (covered) {
@@ -575,10 +577,8 @@ app.addEventListener('click', (e) => {
     stage.skip();
     board.recenter();
   }
-  else if (b.classList.contains('help')) {
-    askToQuit(false);
-    rulesDialog.showModal();
-  }
+  else if (b.classList.contains('help')) rulesDialog.showModal();
+  else if (b.classList.contains('menu-button')) menuDialog.showModal();
   switch (b.dataset.action) {
     case 'confirm': confirmMove(); break;
     case 'again': start(); break;
@@ -589,23 +589,12 @@ app.addEventListener('click', (e) => {
       break;
   }
 });
-const quitButton = document.querySelector<HTMLButtonElement>('#quit')!;
-const quitQuestion = document.querySelector<HTMLElement>('#quit-question')!;
-/** Quitting deletes the game, so it is asked first. */
-function askToQuit(asking: boolean) {
-  quitButton.hidden = !session;
-  quitButton.form!.hidden = asking;
-  quitQuestion.hidden = !asking;
-}
-quitButton.addEventListener('click', () => {
-  askToQuit(true);
-  quitQuestion.querySelector('button')!.focus();
-});
-document.querySelector('#quit-cancel')!.addEventListener('click', () => askToQuit(false));
-document.querySelector('#quit-confirm')!.addEventListener('click', () => {
-  rulesDialog.close();
-  quit();
-});
+// The menu closes with whatever is chosen, and with a tap outside: its buttons cover it whole.
+menuDialog.addEventListener('click', () => menuDialog.close());
+document.querySelector('#menu-rules')!.addEventListener('click', () => rulesDialog.showModal());
+// Quitting deletes the game, so it is asked first.
+document.querySelector('#menu-quit')!.addEventListener('click', () => quitDialog.showModal());
+document.querySelector('#quit-confirm')!.addEventListener('click', quit);
 function quit() {
   forgetLocal();
   enter(null);

@@ -40,11 +40,16 @@
     <li><b>Rebrote:</b> al salir, los árboles quemados vuelven y valen 1, sin importar las fichas que tenían.</li>
   </ul>
   </details>
-  <form method="dialog"><button class="primary">Entendido</button><button id="quit" class="soft" type="button">Terminar esta partida</button></form>
-  <div id="quit-question" role="group" aria-labelledby="quit-text" hidden>
-    <p id="quit-text"><b>¿Terminar esta partida?</b> Se borra y no se puede recuperar.</p>
-    <div class="buttons"><button id="quit-cancel" type="button" class="primary">Seguir jugando</button><button id="quit-confirm" type="button" class="danger">Sí, terminarla</button></div>
-  </div>
+  <form method="dialog"><button class="primary">Entendido</button></form>
+</dialog>
+<dialog id="menu" aria-label="Menú">
+  <button id="menu-rules" type="button">Cómo se juega</button>
+  <button id="menu-quit" type="button">Terminar la partida</button>
+</dialog>
+<dialog id="quit" aria-labelledby="quit-title" aria-describedby="quit-text">
+  <h2 id="quit-title">¿Terminar la partida?</h2>
+  <p id="quit-text">Se borra y no se puede recuperar.</p>
+  <form method="dialog"><button class="primary">Seguir jugando</button><button id="quit-confirm" class="danger">Sí, terminarla</button></form>
 </dialog>
 <script type="module" src="/src/web/main.ts"></script>
 </body>
