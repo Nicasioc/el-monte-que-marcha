@@ -101,8 +101,10 @@ async function showQueue() {
   const showing = session;
   busy = true;
   for (let change; (change = queue.shift());) {
-    // Bots do not wait for whoever is reading the rules, but what they did does.
-    if (rulesDialog.open) await new Promise((resolve) => rulesDialog.addEventListener('close', resolve, { once: true }));
+    // Bots do not wait for whoever is in the menu or reading the rules, but what they did does.
+    for (let open; (open = document.querySelector('dialog[open]'));) {
+      await new Promise((resolve) => open!.addEventListener('close', resolve, { once: true }));
+    }
     if (session !== showing) return;
     await show(change.next, change.mine);
     if (session !== showing) return;
