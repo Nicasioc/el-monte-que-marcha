@@ -170,10 +170,11 @@ header::after { top: calc(100% - 9px); mask: var(--fringe-native-down) 0 0 / 120
 .spreading { animation: spread .9s ease-in both; }
 @keyframes spread { from { clip-path: circle(0); } to { clip-path: circle(75%); } }
 .sky { pointer-events: none; }
-.sky i, .sky b { position: absolute; animation: 1s linear infinite; }
-.streak { width: 3px; height: 52px; border-radius: 3px; background: linear-gradient(transparent, #e8fbff); opacity: .75; rotate: 14deg; animation-name: pour; }
+/* Not the shorthand: without a name, the build turns it into `none` and nothing moves. */
+.sky i, .sky b { position: absolute; animation-timing-function: linear; animation-iteration-count: infinite; }
+.sky .streak { width: 3px; height: 52px; border-radius: 3px; background: linear-gradient(transparent, #e8fbff); opacity: .75; rotate: 14deg; animation-name: pour; }
 @keyframes pour { from { transform: translateY(-160px); } to { transform: translateY(160px); opacity: 0; } }
-.ripple { width: calc(54px * var(--s)); aspect-ratio: 1.5; border: 3px solid #d8f7ff; border-radius: 50%; animation-name: ripple; animation-timing-function: ease-out; }
+.sky .ripple { width: calc(54px * var(--s)); aspect-ratio: 1.5; border: 3px solid #d8f7ff; border-radius: 50%; animation-name: ripple; animation-timing-function: ease-out; }
 @keyframes ripple { from { transform: scale(.1); opacity: 1; } to { transform: scale(1.2); opacity: 0; } }
 [data-weather=hail] .sky i { width: calc(18px * var(--s)); aspect-ratio: 1; border-radius: 50%; background: #fff; box-shadow: inset -3px -3px 0 #c0d2e4, 5px 9px 0 rgb(20 30 50 / .25); animation-name: bounce; }
 @keyframes bounce { from { transform: translate(40px, -240px) scale(1.7); opacity: 0; } 45% { transform: none; opacity: 1; animation-timing-function: ease-out; } 65% { transform: translate(-10px, -26px); animation-timing-function: ease-in; } 85%, to { transform: translate(-20px, 0); opacity: 1; } }
@@ -185,9 +186,10 @@ header::after { top: calc(100% - 9px); mask: var(--fringe-native-down) 0 0 / 120
 [data-weather=heat] .sky b { inset: -30%; background: radial-gradient(circle at 78% 20%, rgb(255 240 150 / .95), rgb(255 200 80 / .5) 26%, transparent 52%); animation: glow 3.2s ease-in-out infinite alternate; }
 [data-weather=heat] .sky b + b { animation-delay: -1.6s; opacity: .5; }
 @keyframes glow { to { transform: scale(1.18); } }
-[data-weather=dew] .sky i, [data-weather=regrowth] .sky i { width: calc(13px * var(--s)); aspect-ratio: 1; border-radius: 50%; background: #fff; animation-name: rise; }
-[data-weather=regrowth] .sky i { background: #c9ff7a; }
-@keyframes rise { from { transform: translateY(70px) scale(.4); opacity: 0; } 50% { opacity: .95; } to { transform: translateY(-90px); opacity: 0; } }
+[data-weather=dew] .sky i { width: calc(30px * var(--s)); aspect-ratio: 1; background: #fff; clip-path: polygon(50% 0, 57% 43%, 100% 50%, 57% 57%, 50% 100%, 43% 57%, 0 50%, 43% 43%); animation-name: glint; animation-timing-function: ease-in-out; }
+@keyframes glint { from, 30%, 70%, to { transform: scale(0) rotate(-30deg); } 50% { transform: none; } }
+[data-weather=regrowth] .sky i { width: calc(17px * var(--s)); aspect-ratio: 1.5; border-radius: 80% 0 80% 20%; background: #9be15a; animation-name: rise; }
+@keyframes rise { from { transform: translateY(70px) rotate(-40deg) scale(.4); opacity: 0; } 50% { opacity: .95; } to { transform: translate(30px, -90px) rotate(50deg); opacity: 0; } }
 [data-weather=none] .sky b { left: -20%; top: 12%; width: 46%; aspect-ratio: 2.1; border-radius: 50%; background: #22441f; opacity: .2; animation: cloud 26s linear infinite; }
 [data-weather=none] .sky b:nth-child(2) { top: 48%; width: 62%; animation-delay: -9s; }
 [data-weather=none] .sky b:nth-child(3) { top: 76%; width: 40%; animation-delay: -18s; }
@@ -297,6 +299,7 @@ dialog form { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .board > .soft, .soft .ground, header, .hand, header::after, .hand::before, .field::after { transition: none; }
-  .spreading, .sky i, .sky b, .crown, .spot { animation: none; }
-  .sky i { opacity: .7; }
+  .spreading, .sky b, .crown, .spot { animation: none !important; }
+  /* Still, they would be marks on the ground that mean nothing. */
+  .sky i { display: none; }
 }
