@@ -608,10 +608,14 @@ function teach() {
 teach();
 
 // ---------- Home screen ----------
+/** A speaker, with its waves or crossed out: the style sheet shows one or the other. */
+const SPEAKER = '<svg viewBox="0 0 24 24" aria-hidden="true"><path class="body" d="M4 9.5H7.5L12.5 5V19L7.5 14.5H4Z"/><path class="waves" d="M15.5 9Q17.7 12 15.5 15M18.2 6.5Q22 12 18.2 17.5"/><path class="cross" d="M16 9.5L21 14.5M21 9.5L16 14.5"/></svg>';
+
 function drawHome() {
   const { weather, art } = cover('<h1><span>El Monte</span> <span>que marcha</span></h1>');
   app.innerHTML = `<main class="home" data-weather="${weather}">
     <div class="cover">${art}</div>
+    <button class="sound-button" type="button">${SPEAKER}</button>
     <form>
       <p>Nativas contra exóticas. Gana el equipo que forme el monte más fuerte.</p>
       <fieldset class="count"><legend>¿Cuántos juegan?</legend>${[2, 4].map((n) =>
@@ -626,6 +630,7 @@ function drawHome() {
       <label class="option" data-mode="phone"><input type="checkbox" id="hide-hands"${settings.hideHands ? ' checked' : ''}><span>Tapar las cartas entre turnos, para pasarse el teléfono</span></label>
       <div class="buttons"><button class="primary" data-mode="bots phone">Empezar</button><button class="primary" data-mode="online">Crear la partida</button><button class="soft help" type="button">Cómo se juega</button></div>
     </form></main>`;
+  nameSoundButtons();
   fitHome();
 }
 
@@ -684,6 +689,7 @@ app.addEventListener('click', (e) => {
     stage.skip();
     board.recenter();
   }
+  else if (b.classList.contains('sound-button')) toggleSound();
   else if (b.classList.contains('help')) rulesDialog.showModal();
   else if (b.classList.contains('menu-button')) menuDialog.showModal();
   switch (b.dataset.action) {
@@ -705,6 +711,9 @@ const nameSoundButtons = () => {
   musicButton.textContent = sound.music ? 'Sacar la música' : 'Poner música';
   // With everything muted it would do nothing.
   musicButton.hidden = !sound.on;
+  const home = app.querySelector('.sound-button');
+  home?.setAttribute('aria-label', soundButton.textContent);
+  home?.classList.toggle('muted', !sound.on);
 };
 nameSoundButtons();
 musicButton.addEventListener('click', () => {
@@ -713,16 +722,17 @@ musicButton.addEventListener('click', () => {
   settingsSlot.save(settings);
   nameSoundButtons();
 });
-soundButton.addEventListener('click', () => {
+function toggleSound() {
   sound.on = !sound.on;
   sound.touch('tap');
   settings.muted = !sound.on;
   settingsSlot.save(settings);
   nameSoundButtons();
-});
+}
+soundButton.addEventListener('click', toggleSound);
 // Buttons and options. Cards have a sound of their own, and a disabled button never gets here.
 document.addEventListener('click', (e) => {
-  if ((e.target as Element).closest('button:not([data-card], #menu-sound), summary')) sound.touch('tap');
+  if ((e.target as Element).closest('button:not([data-card], #menu-sound, .sound-button), summary')) sound.touch('tap');
 }, { capture: true });
 document.addEventListener('change', (e) => {
   if ((e.target as Element).matches('[type=radio], [type=checkbox]')) sound.touch('tap');

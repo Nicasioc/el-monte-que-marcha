@@ -222,6 +222,13 @@ header::after { top: calc(100% - 9px); mask: var(--fringe-native-down) 0 0 / 120
 .home { min-height: 100%; background: var(--canopy); display: grid; grid-template-rows: minmax(300px, 1fr) auto; }
 .cover { position: relative; overflow: hidden; }
 .cover > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+/* In the corner where a game has its menu, over its own dark disc: the trees of the cover are behind. */
+.home { position: relative; }
+.sound-button { position: absolute; z-index: 1; top: 8px; right: 8px; width: 44px; padding: 0; display: grid; place-items: center; border-radius: 50%; background: var(--canopy); }
+.sound-button svg { width: 24px; }
+.sound-button path { fill: none; stroke: #fff; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+.sound-button .body { fill: #fff; }
+.sound-button:not(.muted) .cross, .sound-button.muted .waves { display: none; }
 .home form { position: relative; padding: 18px max(16px, calc(50% - 244px)) 20px; display: grid; align-content: center; gap: 12px; background: var(--canopy); }
 h1 {
   position: absolute; inset: 50% 0 auto; transform: translateY(-50%) rotate(-3deg); text-align: center; font-size: clamp(34px, 10.5vw, 62px); line-height: 1;
