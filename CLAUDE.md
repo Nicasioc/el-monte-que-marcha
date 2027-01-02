@@ -19,6 +19,7 @@ npm run screenshots # the card gallery on a phone and on a computer, in screensh
 - The texts players read are in Rioplatense Spanish (`vos`).
 - The README presents the game as it is today. No history, plans or working notes there.
 - Drawings are one SVG per card in `src/web/cards`; replacing a file changes the card.
+- Everything on the screen has to tell the player something. If it is not clear what, take it out.
 - After touching a drawing, run `npm run screenshots`, look at them and fix what is hard to read before showing them.
   They need Chromium: `npx playwright-core install chromium`, or an existing one in `CHROMIUM_PATH`.
 
@@ -37,7 +38,13 @@ last. Before changing a rule for its balance, check it with a player that looks 
 - `src/web`: the board. It only knows a `Session` and its `PlayerView`, which leaves out other players' hands
   and the order of the decks. It never touches a `Game`: previews come from `boardAfter`, which works from the view.
   `stage.ts` holds every animation and its timing: the board is drawn as it ends up and moving copies cover it meanwhile.
-  `steps.ts` splits a change into the things to show one at a time.
+  `steps.ts` splits a change into the things to show one at a time, and tells what happened since a player last played.
+- The forest that counts for each team is always outlined on the board. A tree about to be planted is faint and already
+  inside the line of its team if it adds to that forest. Until a move is confirmed the rest of the board and the score
+  stay as they are: only the confirm button tells how the points would change.
+- `src/web/scene.ts`: the forest around the game, which the weather in play dresses: the ground, what falls from the sky
+  and the trees of the cover. Each weather has its palette at the top of `style.css`. The ground moves and zooms with the
+  board, so it is a square that repeats without a seam; what falls stays still on the screen.
 - `src/gallery`: a page with every card in every state at three sizes, for development only: `gallery.html` under
   `npm run dev`. It draws with the same functions as the board, in `src/web/cards.ts`. A test fails if a card is missing.
 - `.github/workflows/pages.yml`: checks every pull request and publishes `main` to GitHub Pages. The site lives in a

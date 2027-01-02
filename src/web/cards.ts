@@ -81,6 +81,10 @@ export function boardTree(a: Tree, state: TreeState = {}): string {
       ${treeArt(a)}<rect class="ring backing" x="-1" y="-1" width="102" height="102" rx="4"/><rect class="ring" x="-1" y="-1" width="102" height="102" rx="4"/></g></g>`;
 }
 
+/** The shadow of a tree on the ground. They go under all the trees, so that it only shows at the edge of the forest. */
+export const treeShadow = ({ x, y }: { x: number; y: number }): string =>
+  `<rect class="shadow" x="${x * CELL}" y="${y * CELL}" width="${CELL}" height="${CELL}"/>`;
+
 /** A free spot where a tree can be planted. */
 export const boardSpot = ({ x, y }: { x: number; y: number }): string =>
   `<g class="spot" data-target="${x},${y}" role="button" tabindex="0" aria-label="Lugar libre, columna ${x}, fila ${y}" transform="translate(${x * CELL} ${y * CELL})"><rect x="8" y="8" width="84" height="84" rx="6"/><path d="M50 38V62M38 50H62"/></g>`;
@@ -115,3 +119,25 @@ export const handCard = (c: Card, selected: boolean, weather?: Weather | null): 
     ? `${c.team === 'native' ? 'Nativo' : 'Exótico'}<span class="sr-only"> de ${c.value}</span>` : CARD_NAME[c.type];
   return `<button type="button" data-card="${c.id}" aria-pressed="${selected}"${isDisabled(c, weather) ? ' class="disabled"' : ''}>${svg(cardArt(c, weather))}<span>${`${name} ${extra}`.trim()}</span></button>`;
 };
+
+/** The line around the forest that counts for a team, with its points on the top edge unless they are null. */
+export function forestOutline(team: Team, trees: Tree[], points: number | null, all: Tree[] = trees): string {
+  const occupied = (t: Tree) => all.some((a) => a.x === t.x && a.y === t.y - 1);
+  if (trees.length === 0) return '';
+  const has = (x: number, y: number) => trees.some((a) => a.x === x && a.y === y);
+  const i = 3;
+  const lines = trees.flatMap(({ x, y }) => {
+    const [l, t, r, b] = [x * CELL, y * CELL, (x + 1) * CELL, (y + 1) * CELL];
+    const [L, R, T, B] = [has(x - 1, y), has(x + 1, y), has(x, y - 1), has(x, y + 1)];
+    const [x0, x1, y0, y1] = [L ? l : l + i, R ? r : r - i, T ? t : t + i, B ? b : b - i];
+    const corner = (dx: number, dy: number, cx: number, cy: number) =>
+      has(x + dx, y) && has(x, y + dy) && !has(x + dx, y + dy) ? `M${cx} ${cy + -dy * i}H${cx - dx * i}V${cy}` : '';
+    return [
+      !T && `M${x0} ${t + i}H${x1}`, !B && `M${x0} ${b - i}H${x1}`, !L && `M${l + i} ${y0}V${y1}`, !R && `M${r - i} ${y0}V${y1}`,
+      corner(-1, -1, l, t), corner(1, -1, r, t), corner(-1, 1, l, b), corner(1, 1, r, b),
+    ].filter(Boolean);
+  }).join('');
+  const top = trees.toSorted((a, b) => Number(occupied(a)) - Number(occupied(b)) || a.y - b.y || a.x - b.x)[0]!;
+  const [cx, cy] = [(top.x + 0.5) * CELL, top.y * CELL];
+  return `<g class="forest ${team}" aria-hidden="true"><path class="casing" d="${lines}"/><path d="${lines}"/>${points === null ? '' : `<rect x="${cx - 27}" y="${cy - 31}" width="54" height="38" rx="19"/><text x="${cx}" y="${cy - 1}" font-size="32">${points}</text>`}</g>`;
+}

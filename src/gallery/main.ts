@@ -1,4 +1,5 @@
 import '@fontsource/baloo-2/latin-800.css';
+import '@fontsource/chango/latin-400.css';
 import '@fontsource/archivo/latin-400.css';
 import '@fontsource/archivo/latin-600.css';
 import '../web/style.css';

@@ -16,6 +16,7 @@
   "devDependencies": {
     "@fontsource/archivo": "^6.0.2",
     "@fontsource/baloo-2": "^6.0.2",
+    "@fontsource/chango": "^6.0.0",
     "@types/node": "^26.6.12",
     "playwright-core": "1.63.0",
     "typescript": "^7.1.2",

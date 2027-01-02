@@ -10,8 +10,6 @@ const MAX_SCALE = 2;
 /** Trees smaller than this on screen, in pixels, are hard to tap: the first tap zooms in to the comfortable size. */
 const MIN_TAP = 36;
 const COMFORTABLE_TAP = 60;
-/** Height of the notice shown over the board. */
-const TOP_MARGIN = 40;
 
 export type Board = ReturnType<typeof createBoard>;
 
@@ -26,9 +24,14 @@ export function createBoard(onTap: (target: string) => void, onShift: () => void
   svg.setAttribute('aria-label', 'Mesa');
   const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
   svg.append(g);
+  /** What the trees stand on. Its size and place follow the board through the stylesheet. */
+  const floor = document.createElement('div');
+  floor.className = 'floor';
 
   let bounds: Bounds = { x0: 0, y0: 0, x1: 0, y1: 0 };
   let v = { x: 0, y: 0, k: 1 };
+  /** Room kept free above the trees, in pixels, for what is shown over the board. */
+  let topMargin = 0;
   let moved = false;
   let zoomedToTap = false;
   /** Size of the screen area the board was last centred in. */
@@ -39,12 +42,16 @@ export function createBoard(onTap: (target: string) => void, onShift: () => void
     if (!smooth) onShift();
     g.classList.toggle('soft', smooth);
     svg.classList.toggle('moved', moved);
+    floor.classList.toggle('soft', smooth);
+    floor.style.setProperty('--x', `${v.x}px`);
+    floor.style.setProperty('--y', `${v.y}px`);
+    floor.style.setProperty('--k', `${v.k}`);
     g.style.transform = `translate(${v.x}px, ${v.y}px) scale(${v.k})`;
   };
 
   function recenter(smooth = true) {
     const { clientWidth: w } = svg;
-    const h = svg.clientHeight - TOP_MARGIN;
+    const h = svg.clientHeight - topMargin;
     if (!w || h <= 0) return;
     size = currentSize();
     moved = false;
@@ -55,7 +62,7 @@ export function createBoard(onTap: (target: string) => void, onShift: () => void
     v = {
       k,
       x: w / 2 - k * (bounds.x0 * CELL + width / 2),
-      y: TOP_MARGIN + h / 2 - k * (bounds.y0 * CELL + height / 2),
+      y: topMargin + h / 2 - k * (bounds.y0 * CELL + height / 2),
     };
     apply(smooth);
   }
@@ -74,7 +81,7 @@ export function createBoard(onTap: (target: string) => void, onShift: () => void
     v = {
       k,
       x: svg.clientWidth / 2 - ((p.x - v.x) / v.k) * k,
-      y: (TOP_MARGIN + svg.clientHeight) / 2 - ((p.y - v.y) / v.k) * k,
+      y: (topMargin + svg.clientHeight) / 2 - ((p.y - v.y) / v.k) * k,
     };
     moved = true;
     zoomedToTap = true;
@@ -144,6 +151,8 @@ export function createBoard(onTap: (target: string) => void, onShift: () => void
 
   return {
     svg,
+    floor,
+    setTopMargin(pixels: number) { topMargin = pixels; },
     recenter,
     /** Where a spot ends up on the screen, even if the board is still gliding there. */
     place({ x, y }: { x: number; y: number }): Rect {

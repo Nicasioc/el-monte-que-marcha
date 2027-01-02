@@ -17,8 +17,8 @@ const tree = (team: Team, value: number, tokens: Partial<Tree> = {}): Tree =>
   ({ card: treeCard(team, value), x: 0, y: 0, waterings: 0, pests: 0, burnt: false, ...tokens });
 
 /** One drawing at every size. */
-const tile = (label: string, art: string, note = '') =>
-  `<figure class="tile"><figcaption>${label}${note && ` <mark>${note}</mark>`}</figcaption>${
+const tile = (label: string, art: string) =>
+  `<figure class="tile"><figcaption>${label}</figcaption>${
     SIZES.map((size) => `<div class="size s${size}">${art}</div>`).join('')}</figure>`;
 const section = (id: string, title: string, content: string) =>
   `<section id="${id}"><h2>${title}</h2>${content}</section>`;
@@ -63,8 +63,8 @@ const BOARD: [label: string, tree: Tree, state: TreeState][] = [
   ['Selected', tree('exotic', 2), { chosen: true }],
   ['Selected, with tokens', tree('native', 4, tokens), { eligible: true, chosen: true }],
   ['Selected, burnt', tree('exotic', 4, { burnt: true }), { eligible: true, chosen: true }],
-  ['About to be planted', tree('native', 3), { chosen: true, planned: true }],
-  ['About to be planted', tree('exotic', 3), { chosen: true, planned: true }],
+  ['About to be planted', tree('native', 3), { planned: true }],
+  ['About to be planted', tree('exotic', 3), { planned: true }],
   ['Faded at the end', tree('native', 4), { faded: true }],
   ['Faded at the end', tree('exotic', 4), { faded: true }],
   ['Faded, with tokens', tree('native', 4, tokens), { faded: true }],
@@ -106,16 +106,13 @@ const planted: Tree[] = PLAN.flatMap((row, y) => row.split(' ').flatMap((spot, x
   x, y,
 }]));
 
-const WATERED = planted[4];
 
 /** The boards that `main.ts` puts inside each `.field`, with the same margin around them as in the game. */
 export const boards: Record<string, { label: string; content: string }> = {
   resting: { label: 'Nothing selected', content: planted.map((a) => boardTree(a)).join('') },
   watering: {
     label: 'Choosing a tree to water',
-    // The chosen one goes last, like in the game.
-    content: planted.toSorted((a, b) => Number(a === WATERED) - Number(b === WATERED))
-      .map((a) => boardTree(a, { eligible: true, chosen: a === WATERED })).join(''),
+    content: planted.map((a) => boardTree(a, { eligible: true })).join(''),
   },
   planting: {
     label: 'Choosing where to plant',
@@ -134,11 +131,11 @@ export const page = (): string => `<h1>Card gallery</h1>
     ...TEAMS.map((team) => tile(`${TEAM[team]} team`, svg(teamCardArt(team)))),
   ]))}
   ${section('weather', 'Weather', tiles(Object.entries(WEATHER).map(([type, name]) =>
-    tile(name, svg(weatherArt(type as Weather)), 'provisional'))))}
+    tile(name, svg(weatherArt(type as Weather))))))}
   ${section('tokens', 'Trees with tokens and burnt', tiles(TOKENS.map(([label, a]) => tile(label, svg(boardTree(a))))))}
   ${section('board-states', 'Trees during play', tiles([
     ...BOARD.map(([label, a, state]) => tile(label, svg(boardTree(a, state)))),
-    ...PLANS.map(([label, a, mark]) => tile(label, svg(boardTree(a, { eligible: true, chosen: true }) + mark))),
+    ...PLANS.map(([label, a, mark]) => tile(label, svg(boardTree(a, { eligible: true }) + mark))),
     tile('Free spot', svg(boardSpot({ x: 0, y: 0 }))),
   ], 'framed'))}
   ${section('hand-states', 'Cards in the hand', tiles(HAND.map(([label, c, selected, weather]) =>
