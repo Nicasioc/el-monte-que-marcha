@@ -474,8 +474,8 @@ function drawBoard(v: PlayerView, trees: Tree[], marks: string) {
     for (const a of trees) if (!first || a === first || areNeighbours(a, first)) eligible.add(a.card.id);
   }
 
-  const chosen = new Set<string>(marked);
-  if (proposal && 'tree' in proposal) chosen.add(proposal.tree);
+  // The first of two trees. Once the move is complete, its mark says which ones they are.
+  const chosen = new Set<string>(proposal ? [] : marked);
 
   const best = v.result && new Set(TEAMS.flatMap((e) => v.result!.forests[e].trees));
 
