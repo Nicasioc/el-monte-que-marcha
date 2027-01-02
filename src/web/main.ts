@@ -264,7 +264,7 @@ function draw() {
   }
   stage.clear();
   drawScene(v);
-  board.setTopMargin(settings.hideHands ? 24 : 58);
+  board.setTopMargin(settings.hideHands ? 0 : 58);
   const after = proposal ? boardAfter(v, proposal) : v.board;
   app.querySelector('header')!.innerHTML = header(v);
   app.querySelector('.notice')!.textContent = (settings.hideHands && !busy ? [] : news(v)).map((e) => narrate(e, v)).filter(Boolean).join(' ');

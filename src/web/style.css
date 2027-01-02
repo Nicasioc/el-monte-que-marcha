@@ -103,7 +103,7 @@ header::after { top: calc(100% - 9px); mask: var(--fringe-native-down) 0 0 / 120
 }
 .notice:empty { display: none; }
 .board:not(.moved) ~ .recenter { display: none; }
-.recenter { position: absolute; right: 8px; bottom: 24px; border-radius: 22px; background: var(--canopy); font-size: 14px; padding: 8px 14px; }
+.recenter { position: absolute; left: 50%; bottom: 28px; transform: translateX(-50%); border-radius: 22px; background: var(--canopy); font-size: 14px; padding: 8px 14px; }
 
 .shadow { fill: rgb(10 20 15 / .42); transform: translate(5px, 9px); }
 .ring { fill: none; stroke: none; }
