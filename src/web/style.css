@@ -1,23 +1,35 @@
 :root {
   color-scheme: light;
-  --table: #b79b6c;
-  --deep: #1f3329;
-  --raised: #35503f;
+  --display: Chango, "Baloo 2", sans-serif;
+  /* The forest around the clearing, a lighter tone of it, the ground and what stands out. Each weather has its own. */
+  --canopy: #14372a;
+  --canopy-2: #205239;
+  --ground: #8fb257;
+  --accent: #f3ff8a;
   --ink: #1b2a22;
   --native: #dce48f;
   --exotic: #24474b;
 }
+[data-weather=rain] { --canopy: #0d2c40; --canopy-2: #17506a; --ground: #4b8f86; --accent: #8fe0ff; }
+[data-weather=drought] { --canopy: #4a2b12; --canopy-2: #7a4b1e; --ground: #e0ae5f; --accent: #ffd983; }
+[data-weather=heat] { --canopy: #561426; --canopy-2: #8f2430; --ground: #f08a45; --accent: #ffd257; }
+[data-weather=mud] { --canopy: #2c1a10; --canopy-2: #54351f; --ground: #94663d; --accent: #f0c18b; }
+[data-weather=spring] { --canopy: #174a3c; --canopy-2: #27755a; --ground: #93d268; --accent: #ffb3d0; }
+[data-weather=frost] { --canopy: #1a3c5e; --canopy-2: #3a6f98; --ground: #cfe8f1; --accent: #e4f8ff; }
+[data-weather=hail] { --canopy: #1c2539; --canopy-2: #3a4a66; --ground: #7f93ab; --accent: #dcebff; }
+[data-weather=dew] { --canopy: #0f4349; --canopy-2: #1d6d6a; --ground: #9adbb9; --accent: #d9fff0; }
+[data-weather=regrowth] { --canopy: #17120f; --canopy-2: #3a2b21; --ground: #594a40; --accent: #b4f26b; }
 * { box-sizing: border-box; min-width: 0; }
 [hidden] { display: none !important; }
 html, body, #app { height: 100%; }
 body {
   margin: 0;
-  background: var(--deep);
+  background: var(--canopy);
   color: #fff;
   font: 16px/1.45 Archivo, system-ui, sans-serif;
   -webkit-tap-highlight-color: transparent;
 }
-h1, h2, .score b, .count span { font-family: "Baloo 2", "Arial Rounded MT Bold", system-ui, sans-serif; font-weight: 800; }
+h1, h2, .score b, .count span, .weather b, .veil b { font-family: var(--display); font-weight: 400; }
 h1, h2, p, ul { margin: 0; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 
@@ -28,32 +40,42 @@ button {
 }
 :focus-visible { outline: 3px solid #fff; outline-offset: 2px; }
 dialog :focus-visible { outline-color: var(--ink); }
-.primary { background: #fff; color: var(--ink); font-weight: 600; }
-.primary:active { background: #dfe6e1; }
+.primary { padding-inline: 24px; border-radius: 28px; background: var(--accent); color: #12241c; font-weight: 600; }
+.primary:active { filter: brightness(.9); }
 .soft { text-decoration: underline; text-underline-offset: 3px; }
 .buttons { display: flex; flex-wrap: wrap; gap: 8px; }
 
 /* Game */
 .game { height: 100%; display: grid; grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr); }
-header { background: var(--deep); }
+header, .hand { position: relative; z-index: 1; background: var(--canopy); transition: background 1s; }
+/* The trees around the clearing poke out over the board. */
+header::after, .hand::before, .home form::before {
+  content: ""; position: absolute; left: 0; width: 100%; height: 30px; pointer-events: none; background: var(--canopy); transition: background 1s;
+}
+header::after { top: calc(100% - 9px); mask: var(--fringe-native-down) 0 0 / 120px 30px repeat-x; }
+.hand::before, .home form::before { bottom: calc(100% - 9px); mask: var(--fringe-native-up) 0 0 / 120px 30px repeat-x; }
+[data-team=exotic] header::after { mask-image: var(--fringe-exotic-down); }
+[data-team=exotic] .hand::before, .home form::before { mask-image: var(--fringe-exotic-up); }
 .score { display: flex; }
-.score .side { flex: 1; display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 6px 10px; }
-.score .exotic { flex-direction: row-reverse; }
+.score .side { flex: 1; display: flex; align-items: center; justify-content: space-between; gap: 2px; padding: 8px 4px 2px 10px; }
+.score .exotic { flex-direction: row-reverse; padding-inline: 4px; }
 .score .side p { font-size: 13px; line-height: 1.2; }
 .score .side p::first-letter { text-transform: uppercase; }
-.score ul { display: flex; flex-wrap: wrap; gap: 0 4px; margin: 3px 0 0 -6px; padding: 0; list-style: none; }
+.score ul { display: flex; flex-wrap: wrap; gap: 0 4px; margin: 3px -6px 0; padding: 0; list-style: none; }
 .score li { max-width: 100%; padding: 1px 6px; border-radius: 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; font-weight: 600; line-height: 1.3; }
-.score .native .active { background: var(--deep); color: #fff; }
-.score .exotic .active { background: #fff; color: var(--ink); }
-.score .side > b { flex: none; font-size: 32px; line-height: 1; }
-.native { background: var(--native); color: var(--ink); }
-.exotic { background: var(--exotic); color: #fff; }
+.score .active { background: var(--accent); color: var(--ink); }
+/* The points, inside a tree of the team. */
+.score .side > b { flex: none; display: grid; place-items: center; width: 58px; height: 58px; margin-block: -2px; background: var(--crown-native) center / contain; font-size: 25px; line-height: 1; text-shadow: 0 0 5px #0d3a1e, 0 0 3px #0d3a1e, 0 2px 0 #0d3a1e; }
+.score .exotic > b { background-image: var(--crown-exotic); color: #0f3436; text-shadow: 0 0 6px #fff, 0 0 4px #fff; }
+.team.native { background: var(--native); color: var(--ink); }
+.team.exotic { background: var(--exotic); color: #fff; }
 .help:not(.soft) { width: 44px; padding: 0; font-weight: 600; font-size: 18px; }
 
-.weather { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 4px 12px; background: #e6eef0; color: var(--ink); font-size: 14px; line-height: 1.25; }
-.weather svg { flex: none; width: 36px; border-radius: 5px; }
+.weather { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 4px 12px 10px; font-size: 14px; line-height: 1.25; }
+.weather svg { flex: none; width: 48px; border-radius: 10px; }
 .weather p { flex: 1; }
-.weather span { flex: none; max-width: 76px; text-align: right; font-size: 13px; color: #4b5c55; }
+.weather b { display: block; font-size: 21px; line-height: 1.1; color: var(--accent); }
+.weather > span { flex: none; max-width: 76px; text-align: right; font-size: 13px; }
 
 .forest path { fill: none; stroke: #fff; stroke-width: 4; stroke-linecap: square; }
 .forest .casing { stroke: var(--ink); stroke-width: 7; }
@@ -71,18 +93,19 @@ header { background: var(--deep); }
 .left { margin-left: auto; font-size: 14px; color: #cfdad3; }
 .action small { display: block; font-size: 14px; font-weight: 400; line-height: 1.2; }
 
-.field { position: relative; overflow: hidden; background: var(--table); }
+.field { position: relative; overflow: hidden; background: var(--ground); }
 .board { position: absolute; inset: 0; width: 100%; height: 100%; touch-action: none; user-select: none; -webkit-user-select: none; cursor: grab; }
 .board > g { transform-origin: 0 0; }
 .board > .soft { transition: transform .3s ease-out; text-decoration: none; }
 .notice {
-  position: absolute; inset: 0 0 auto; padding: 8px 16px; text-align: center; font-size: 15px;
-  pointer-events: none; text-wrap: balance; background: rgb(31 51 41 / .88);
+  position: absolute; inset: 18px 0 auto; padding: 8px 16px; text-align: center; font-size: 15px;
+  pointer-events: none; text-wrap: balance; background: color-mix(in srgb, var(--canopy) 88%, transparent);
 }
 .notice:empty { display: none; }
 .board:not(.moved) ~ .recenter { display: none; }
-.recenter { position: absolute; right: 8px; bottom: 8px; background: var(--deep); font-size: 14px; padding: 8px 14px; }
+.recenter { position: absolute; right: 8px; bottom: 24px; border-radius: 22px; background: var(--canopy); font-size: 14px; padding: 8px 14px; }
 
+.shadow { fill: rgb(10 20 15 / .42); transform: translate(5px, 9px); }
 .ring { fill: none; stroke: none; }
 .card { transform-box: fill-box; transform-origin: center; }
 .card.faded { opacity: .55; }
@@ -99,9 +122,9 @@ header { background: var(--deep); }
 .flying svg { border-radius: 6px; overflow: hidden; box-shadow: 0 6px 14px rgb(20 22 15 / .4); }
 .two-sided i { backface-visibility: hidden; }
 .walker svg { border-radius: 8%; overflow: hidden; }
-.stage .veil { inset: 0; background: rgb(20 22 15 / .72); }
+.stage .veil { inset: 0; background: color-mix(in srgb, var(--canopy) 70%, transparent); }
 .veil p { position: absolute; left: 16px; right: 16px; text-align: center; text-wrap: balance; }
-.veil b { position: static; font-size: 22px; }
+.veil b { position: static; font-size: 34px; line-height: 1.3; color: var(--accent); }
 .chip rect, .chip circle { stroke: #fff; stroke-width: 2.5; }
 .chip text { fill: #fff; font-family: "Baloo 2", "Arial Rounded MT Bold", system-ui, sans-serif; font-weight: 800; text-anchor: middle; }
 .chip.water :not(text) { fill: #1f6fb2; }
@@ -112,63 +135,104 @@ header { background: var(--deep); }
 .planned > use { opacity: .6; }
 .chip.total rect { fill: #fff; stroke: var(--ink); }
 .chip.total text { fill: var(--ink); }
-.spot { cursor: pointer; }
-.spot rect { fill: rgb(255 255 255 / .22); stroke: var(--ink); stroke-width: 2.5; stroke-dasharray: 8 6; }
+.spot { cursor: pointer; animation: breathe 1.6s ease-in-out infinite alternate; }
+@keyframes breathe { from { opacity: .75; } }
+.spot rect { rx: 42px; fill: rgb(255 255 255 / .34); stroke: var(--ink); stroke-width: 2.5; stroke-dasharray: 8 6; }
 .spot path { stroke: var(--ink); stroke-width: 6; stroke-linecap: round; }
 .board :focus-visible { outline: none; }
 .spot:focus-visible rect { stroke-width: 7; stroke-dasharray: none; }
 .card:focus-visible .ring { stroke-width: 9; }
 
 .hand {
-  min-height: 218px; padding: 12px 16px max(12px, env(safe-area-inset-bottom)); background: var(--deep);
+  min-height: 218px; padding: 12px 16px max(12px, env(safe-area-inset-bottom));
   display: flex; flex-direction: column; gap: 10px; width: 100%; justify-content: center;
 }
 .hand > * { width: 100%; max-width: 480px; margin-inline: auto; }
-.hand h2 { font-size: 21px; line-height: 1.2; }
+.hand h2 { font-size: 22px; line-height: 1.2; }
+.covered h2 b, .won b { display: block; font-size: 1.9em; font-weight: inherit; line-height: 1; color: var(--accent); }
 .turn { display: flex; align-items: center; gap: 12px; }
 .turn h2 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .team { flex: none; padding: 3px 10px; border-radius: 6px; font-size: 14px; font-weight: 600; }
 .cards { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 8px; }
 .cards button { padding: 0; font-size: 13px; line-height: 1.7; }
-.cards svg { display: block; width: 100%; margin-bottom: 6px; border-radius: 6px; }
+.cards svg { display: block; width: 100%; margin-bottom: 6px; border-radius: 10px; }
 .cards [aria-pressed=true] { color: #fff; font-weight: 600; }
-.cards [aria-pressed=true] svg { box-shadow: 0 0 0 3px var(--deep), 0 0 0 7px #fff; }
+.cards [aria-pressed=true] svg { box-shadow: 0 0 0 3px var(--canopy), 0 0 0 7px #fff; }
 .cards .disabled svg > * { opacity: .4; }
+.action .primary { width: 100%; }
 .action { min-height: 56px; display: grid; align-items: center; text-align: center; }
 
+/* The weather: the ground goes with the board and what falls stays on the screen. */
+.floor, .scene, .ground, .sky { position: absolute; inset: 0; overflow: hidden; }
+.scene { background: var(--ground); }
+.ground { background-position: var(--x, 0) var(--y, 0); background-size: calc(var(--k, .5) * 1000px); }
+.soft .ground { transition: background-position .3s ease-out, background-size .3s ease-out; }
+.spreading { animation: spread .9s ease-in both; }
+@keyframes spread { from { clip-path: circle(0); } to { clip-path: circle(75%); } }
+.sky { pointer-events: none; }
+.sky i, .sky b { position: absolute; animation: 1s linear infinite; }
+.streak { width: 3px; height: 52px; border-radius: 3px; background: linear-gradient(transparent, #e8fbff); opacity: .75; rotate: 14deg; animation-name: pour; }
+@keyframes pour { from { transform: translateY(-160px); } to { transform: translateY(160px); opacity: 0; } }
+.ripple { width: calc(54px * var(--s)); aspect-ratio: 1.5; border: 3px solid #d8f7ff; border-radius: 50%; animation-name: ripple; animation-timing-function: ease-out; }
+@keyframes ripple { from { transform: scale(.1); opacity: 1; } to { transform: scale(1.2); opacity: 0; } }
+[data-weather=hail] .sky i { width: calc(18px * var(--s)); aspect-ratio: 1; border-radius: 50%; background: #fff; box-shadow: inset -3px -3px 0 #c0d2e4, 5px 9px 0 rgb(20 30 50 / .25); animation-name: bounce; }
+@keyframes bounce { from { transform: translate(40px, -240px) scale(1.7); opacity: 0; } 45% { transform: none; opacity: 1; animation-timing-function: ease-out; } 65% { transform: translate(-10px, -26px); animation-timing-function: ease-in; } 85%, to { transform: translate(-20px, 0); opacity: 1; } }
+[data-weather=frost] .sky i { width: calc(13px * var(--s)); aspect-ratio: 1; border-radius: 50%; background: #fff; animation-name: drift; }
+[data-weather=spring] .sky i { width: calc(15px * var(--s)); aspect-ratio: 1.4; border-radius: 80% 0 80% 20%; background: #ff8fb8; box-shadow: 4px 7px 0 rgb(20 60 30 / .2); animation-name: drift; }
+@keyframes drift { from { transform: translate(-60px, -130px) rotate(0); opacity: 0; } 15%, 85% { opacity: 1; } to { transform: translate(110px, 190px) rotate(300deg); opacity: 0; } }
+[data-weather=drought] .sky i { width: calc(210px * var(--s)); height: 5px; border-radius: 5px; background: #fff1cf; animation-name: gust; }
+@keyframes gust { from { transform: translateX(-260px) scaleX(.3); opacity: 0; } 50% { opacity: .7; } to { transform: translateX(320px); opacity: 0; } }
+[data-weather=heat] .sky b { inset: -30%; background: radial-gradient(circle at 78% 20%, rgb(255 240 150 / .95), rgb(255 200 80 / .5) 26%, transparent 52%); animation: glow 3.2s ease-in-out infinite alternate; }
+[data-weather=heat] .sky b + b { animation-delay: -1.6s; opacity: .5; }
+@keyframes glow { to { transform: scale(1.18); } }
+[data-weather=dew] .sky i, [data-weather=regrowth] .sky i { width: calc(13px * var(--s)); aspect-ratio: 1; border-radius: 50%; background: #fff; animation-name: rise; }
+[data-weather=regrowth] .sky i { background: #c9ff7a; }
+@keyframes rise { from { transform: translateY(70px) scale(.4); opacity: 0; } 50% { opacity: .95; } to { transform: translateY(-90px); opacity: 0; } }
+[data-weather=none] .sky b { left: -20%; top: 12%; width: 46%; aspect-ratio: 2.1; border-radius: 50%; background: #22441f; opacity: .2; animation: cloud 26s linear infinite; }
+[data-weather=none] .sky b:nth-child(2) { top: 48%; width: 62%; animation-delay: -9s; }
+[data-weather=none] .sky b:nth-child(3) { top: 76%; width: 40%; animation-delay: -18s; }
+@keyframes cloud { from { transform: translateX(-60%); } to { transform: translateX(330%); } }
+.grove { position: absolute; top: 0; left: 0; width: 13%; height: 100%; overflow: visible; }
+.grove.east { left: auto; right: 0; transform: scaleX(-1); }
+.grove .crown { animation: sprout .6s cubic-bezier(.3, 1.6, .6, 1) backwards; }
+@keyframes sprout { from { transform: scale(0); } }
+
 /* Home */
-.home { min-height: 100%; display: grid; grid-template-rows: minmax(120px, 1fr) auto; }
+.home { min-height: 100%; background: var(--canopy); display: grid; grid-template-rows: minmax(300px, 1fr) auto; }
 .cover { position: relative; overflow: hidden; }
-.cover svg { position: absolute; inset: 0; width: 100%; height: 100%; }
-.home form { width: 100%; max-width: 520px; margin: auto; padding: 18px 16px 20px; display: grid; gap: 12px; }
-h1 { font-size: clamp(30px, 9vw, 42px); line-height: 1.08; text-wrap: balance; }
-h1 + p { margin-top: -6px; }
+.cover > svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.home form { position: relative; padding: 18px max(16px, calc(50% - 244px)) 20px; display: grid; align-content: center; gap: 12px; background: var(--canopy); }
+h1 {
+  position: absolute; inset: 50% 0 auto; transform: translateY(-50%) rotate(-3deg); text-align: center; font-size: clamp(34px, 10.5vw, 62px); line-height: 1;
+  text-shadow: 0 4px 0 var(--canopy), 0 0 18px var(--canopy), 0 0 6px var(--canopy);
+}
+h1 span { display: block; white-space: nowrap; }
 fieldset { margin: 0; padding: 0; border: 0; }
 legend { padding: 0 0 6px; font-weight: 600; }
 .count label { display: inline-block; margin-right: 8px; }
 .count input { position: absolute; opacity: 0; }
-.count span { display: grid; place-items: center; width: 64px; height: 48px; border-radius: 8px; background: var(--raised); font-size: 22px; cursor: pointer; }
-.count :checked + span { background: #fff; color: var(--ink); }
+.count span { display: grid; place-items: center; width: 64px; height: 48px; border-radius: 8px; background: var(--canopy-2); font-size: 22px; cursor: pointer; }
+.count :checked + span { background: var(--accent); color: var(--ink); }
 .count :focus-visible + span { outline: 3px solid #fff; outline-offset: 2px; }
 .names { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
 .names input { width: 100%; height: 46px; padding: 0 12px; border: 0; border-radius: 8px; background: #fff; color: var(--ink); }
 .names p { grid-column: 1 / -1; margin: 0; }
 .names input::placeholder { color: #65695c; }
 .option { display: flex; gap: 10px; align-items: center; min-height: 44px; }
-.option input { flex: none; width: 24px; height: 24px; accent-color: var(--native); }
+.option input { flex: none; width: 24px; height: 24px; accent-color: var(--accent); }
 
 dialog { width: min(92vw, 480px); max-height: 88%; padding: 22px; border: 0; border-radius: 10px; background: #fff; color: var(--ink); }
 dialog::backdrop { background: rgb(20 22 15 / .6); }
 dialog h2 { font-size: 24px; outline: none; }
 dialog p, dialog ul { margin-top: 12px; }
 dialog ul { padding-left: 20px; }
-dialog .primary { background: var(--deep); color: #fff; }
-dialog .primary:active { background: var(--raised); }
+dialog .primary { background: var(--canopy); color: #fff; }
+dialog .primary:active { background: var(--canopy-2); }
 dialog .danger { background: #a5281b; color: #fff; font-weight: 600; }
 .lesson { display: grid; gap: 14px; margin: 14px 0 0; padding: 0; list-style: none; }
 dialog .lesson { padding: 0; margin-top: 14px; }
 .lesson li { display: grid; grid-template-columns: 132px 1fr; gap: 14px; align-items: center; line-height: 1.35; }
-.lesson .table { background: var(--table); border-radius: 8px; }
+.lesson .table { background: var(--ground); border-radius: 8px; }
 .lesson .table svg { display: block; width: 100%; }
 .lesson .four { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; }
 .lesson .four svg { display: block; width: 100%; border-radius: 6px; }
@@ -182,6 +246,8 @@ dialog form { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
 
 @media (min-width: 760px) {
   .home { grid-template: 100% / 1fr 1fr; }
+  h1 { font-size: clamp(28px, 4.9vw, 88px); }
+  .home form::before { display: none; }
 }
 @media (max-height: 620px) {
   .hand { min-height: 0; padding-top: 8px; gap: 6px; }
@@ -189,6 +255,8 @@ dialog form { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
 }
 /* Hands of more than five cards take two lines, so a short or narrow phone needs them tighter to leave room for the board. */
 @media (max-width: 380px) {
+  .score li { padding-inline: 5px; font-size: 14px; }
+  .score .side > b { width: 50px; height: 50px; font-size: 21px; }
   .cards { gap: 6px; }
   .cards button { font-size: 12px; }
 }
@@ -199,6 +267,10 @@ dialog form { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
 /* Wider than tall: the board on the left, the rest in a column on the right. */
 @media (orientation: landscape) and (min-width: 560px) {
   .home { grid-template: 100% / 1fr 1fr; }
+  h1 { font-size: clamp(28px, 4.9vw, 88px); }
+  .home form::before, header::after, .hand::before { display: none; }
+  .field::after { content: ""; position: absolute; inset: 0 0 0 auto; width: 24px; pointer-events: none; background: var(--canopy); transition: background 1s; mask: var(--fringe-native-left) 0 0 / 30px 120px repeat-y; }
+  [data-team=exotic] .field::after { mask-image: var(--fringe-exotic-left); }
   .home .cover { position: sticky; top: 0; height: 100vh; }
   .game { grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) clamp(300px, 32vw, 440px); }
   .game header { grid-column: 2; }
@@ -207,17 +279,24 @@ dialog form { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
 }
 @media (orientation: landscape) and (max-height: 540px) {
   .score .side { padding: 3px 8px; }
-  .score .side > b { font-size: 26px; }
+  .score .side > b { width: 46px; height: 46px; font-size: 20px; }
+  .weather { padding-block: 2px 4px; }
+  .weather svg { width: 32px; }
+  .weather b { font-size: 16px; }
   .score li { font-size: 13px; }
   .hand { padding: 6px 12px; min-height: 0; }
-  .hand h2 { font-size: 18px; }
+  .hand h2 { font-size: 17px; }
+  .covered h2 b, .won b { display: inline; font-size: 1.2em; white-space: nowrap; }
+  .score .side { gap: 8px; }
   .recap { gap: 2px; }
   .recap svg { width: 24px; }
   .hand > .buttons { position: sticky; bottom: 0; }
   .cards button { font-size: 11px; }
   .cards svg { margin-bottom: 2px; }
-  .action { position: sticky; bottom: 0; background: var(--deep); font-size: 14px; }
+  .action { position: sticky; bottom: 0; background: var(--canopy); font-size: 14px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  .board > .soft { transition: none; }
+  .board > .soft, .soft .ground, header, .hand, header::after, .hand::before, .field::after { transition: none; }
+  .spreading, .sky i, .sky b, .crown, .spot { animation: none; }
+  .sky i { opacity: .7; }
 }

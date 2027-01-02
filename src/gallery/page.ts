@@ -17,8 +17,8 @@ const tree = (team: Team, value: number, tokens: Partial<Tree> = {}): Tree =>
   ({ card: treeCard(team, value), x: 0, y: 0, waterings: 0, pests: 0, burnt: false, ...tokens });
 
 /** One drawing at every size. */
-const tile = (label: string, art: string, note = '') =>
-  `<figure class="tile"><figcaption>${label}${note && ` <mark>${note}</mark>`}</figcaption>${
+const tile = (label: string, art: string) =>
+  `<figure class="tile"><figcaption>${label}</figcaption>${
     SIZES.map((size) => `<div class="size s${size}">${art}</div>`).join('')}</figure>`;
 const section = (id: string, title: string, content: string) =>
   `<section id="${id}"><h2>${title}</h2>${content}</section>`;
@@ -134,7 +134,7 @@ export const page = (): string => `<h1>Card gallery</h1>
     ...TEAMS.map((team) => tile(`${TEAM[team]} team`, svg(teamCardArt(team)))),
   ]))}
   ${section('weather', 'Weather', tiles(Object.entries(WEATHER).map(([type, name]) =>
-    tile(name, svg(weatherArt(type as Weather)), 'provisional'))))}
+    tile(name, svg(weatherArt(type as Weather))))))}
   ${section('tokens', 'Trees with tokens and burnt', tiles(TOKENS.map(([label, a]) => tile(label, svg(boardTree(a))))))}
   ${section('board-states', 'Trees during play', tiles([
     ...BOARD.map(([label, a, state]) => tile(label, svg(boardTree(a, state)))),

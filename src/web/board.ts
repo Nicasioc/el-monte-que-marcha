@@ -24,6 +24,9 @@ export function createBoard(onTap: (target: string) => void, onShift: () => void
   svg.setAttribute('aria-label', 'Mesa');
   const g = document.createElementNS('http://www.w3.org/2000/svg', 'g');
   svg.append(g);
+  /** What the trees stand on. Its size and place follow the board through the stylesheet. */
+  const floor = document.createElement('div');
+  floor.className = 'floor';
 
   let bounds: Bounds = { x0: 0, y0: 0, x1: 0, y1: 0 };
   let v = { x: 0, y: 0, k: 1 };
@@ -39,6 +42,10 @@ export function createBoard(onTap: (target: string) => void, onShift: () => void
     if (!smooth) onShift();
     g.classList.toggle('soft', smooth);
     svg.classList.toggle('moved', moved);
+    floor.classList.toggle('soft', smooth);
+    floor.style.setProperty('--x', `${v.x}px`);
+    floor.style.setProperty('--y', `${v.y}px`);
+    floor.style.setProperty('--k', `${v.k}`);
     g.style.transform = `translate(${v.x}px, ${v.y}px) scale(${v.k})`;
   };
 
@@ -144,6 +151,7 @@ export function createBoard(onTap: (target: string) => void, onShift: () => void
 
   return {
     svg,
+    floor,
     setTopMargin(pixels: number) { topMargin = pixels; },
     recenter,
     /** Where a spot ends up on the screen, even if the board is still gliding there. */

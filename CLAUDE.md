@@ -40,6 +40,9 @@ last. Before changing a rule for its balance, check it with a player that looks 
   `steps.ts` splits a change into the things to show one at a time, and tells what happened since a player last played.
 - The forest that counts for each team is always outlined on the board. Until a move is confirmed the board and the score
   stay as they are: only the confirm button tells how the points would change.
+- `src/web/scene.ts`: the forest around the game, which the weather in play dresses: the ground, what falls from the sky
+  and the trees of the cover. Each weather has its palette at the top of `style.css`. The ground moves and zooms with the
+  board, so it is a square that repeats without a seam; what falls stays still on the screen.
 - `src/gallery`: a page with every card in every state at three sizes, for development only: `gallery.html` under
   `npm run dev`. It draws with the same functions as the board, in `src/web/cards.ts`. A test fails if a card is missing.
 - `.github/workflows/pages.yml`: checks every pull request and publishes `main` to GitHub Pages. The site lives in a

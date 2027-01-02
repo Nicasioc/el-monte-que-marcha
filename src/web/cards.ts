@@ -81,6 +81,10 @@ export function boardTree(a: Tree, state: TreeState = {}): string {
       ${treeArt(a)}<rect class="ring backing" x="-1" y="-1" width="102" height="102" rx="4"/><rect class="ring" x="-1" y="-1" width="102" height="102" rx="4"/></g></g>`;
 }
 
+/** The shadow of a tree on the ground. They go under all the trees, so that it only shows at the edge of the forest. */
+export const treeShadow = ({ x, y }: { x: number; y: number }): string =>
+  `<rect class="shadow" x="${x * CELL}" y="${y * CELL}" width="${CELL}" height="${CELL}"/>`;
+
 /** A free spot where a tree can be planted. */
 export const boardSpot = ({ x, y }: { x: number; y: number }): string =>
   `<g class="spot" data-target="${x},${y}" role="button" tabindex="0" aria-label="Lugar libre, columna ${x}, fila ${y}" transform="translate(${x * CELL} ${y * CELL})"><rect x="8" y="8" width="84" height="84" rx="6"/><path d="M50 38V62M38 50H62"/></g>`;
