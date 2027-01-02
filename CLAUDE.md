@@ -68,6 +68,8 @@ worth to play last. Before changing a rule for its balance, check it with the on
   board, so it is a square that repeats without a seam; what falls stays still on the screen.
 - `src/web/sound.ts`: every sound, one file each in `src/web/sounds`, whose `SOURCES.md` says where it comes from. Only add
   CC0 recordings or ones made here: the repository is public, and other licenses do not let the files be given away.
+- The credits, `#credits` in `index.html`, name everything in the game made by others: recordings, instruments and fonts.
+  Adding or removing one changes them in the same pull request.
 - `src/gallery`: a page with every card in every state at three sizes, for development only: `gallery.html` under
   `npm run dev`. It draws with the same functions as the board, in `src/web/cards.ts`. A test fails if a card is missing.
 - `.github/workflows/pages.yml`: checks every pull request and publishes `main`: the server to Neon, with the secret

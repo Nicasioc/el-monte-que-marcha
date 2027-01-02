@@ -22,6 +22,7 @@ import { sinceLastTurn, stepsBetween } from './steps.ts';
 
 const app = document.querySelector<HTMLDivElement>('#app')!;
 const rulesDialog = document.querySelector<HTMLDialogElement>('#rules')!;
+const creditsDialog = document.querySelector<HTMLDialogElement>('#credits')!;
 const menuDialog = document.querySelector<HTMLDialogElement>('#menu')!;
 const quitDialog = document.querySelector<HTMLDialogElement>('#quit')!;
 const onlineDialog = document.querySelector<HTMLDialogElement>('#online')!;
@@ -628,7 +629,7 @@ function drawHome() {
       <fieldset class="names" data-mode="phone"><legend>Nombres, en orden de mesa</legend>${settings.names.map((n, i) =>
         `<input id="name-${i}" maxlength="12" autocomplete="off" aria-label="Jugador ${i + 1}" placeholder="Jugador ${i + 1}" value="${html(n)}"${i >= settings.count ? ' hidden' : ''}>`).join('')}<p data-count="4">Cada renglón es un equipo.</p></fieldset>
       <label class="option" data-mode="phone"><input type="checkbox" id="hide-hands"${settings.hideHands ? ' checked' : ''}><span>Tapar las cartas entre turnos, para pasarse el teléfono</span></label>
-      <div class="buttons"><button class="primary" data-mode="bots phone">Empezar</button><button class="primary" data-mode="online">Crear la partida</button><button class="soft help" type="button">Cómo se juega</button></div>
+      <div class="buttons"><button class="primary" data-mode="bots phone">Empezar</button><button class="primary" data-mode="online">Crear la partida</button><button class="soft help" type="button">Cómo se juega</button><button class="soft credits" type="button">Créditos</button></div>
     </form></main>`;
   nameSoundButtons();
   fitHome();
@@ -691,6 +692,7 @@ app.addEventListener('click', (e) => {
   }
   else if (b.classList.contains('sound-button')) toggleSound();
   else if (b.classList.contains('help')) rulesDialog.showModal();
+  else if (b.classList.contains('credits')) creditsDialog.showModal();
   else if (b.classList.contains('menu-button')) menuDialog.showModal();
   switch (b.dataset.action) {
     case 'confirm': confirmMove(); break;
