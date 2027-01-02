@@ -393,9 +393,12 @@ function panel(v: PlayerView): string {
     const team = (e: Team) => v.players.filter((j) => j.team === e).map((j) => html(j.name)).join(' y ');
     const [a, b] = TEAMS.map((e) => forests[e].points).sort((x, y) => y - x);
     const byTrees = winner !== 'tie' && a === b;
+    // Against bots the names at the top are enough to know who was on each team.
+    const note = [byTrees && 'Empataron en puntos y ganó el monte con más árboles.',
+      session?.shared && `Nativas: ${team('native')}. Exóticas: ${team('exotic')}.`].filter(Boolean).join(' ');
     const won = winner === 'tie' ? 'Empate' : session?.shared ? `Ganaron las ${TEAM_NAME[winner]}` : winner === v.myTeam ? 'Ganaste' : 'Perdiste';
     return `<h2 class="won">${won}, <b>${a} a ${b}</b></h2>
-      <p>${byTrees ? 'Empataron en puntos y ganó el monte con más árboles. ' : ''}Nativas: ${team('native')}. Exóticas: ${team('exotic')}.</p>
+      ${note ? `<p>${note}</p>` : ''}
       <div class="buttons"><button class="primary" data-action="again">Jugar otra vez</button><button class="soft" data-action="home">${session?.shared ? 'Cambiar jugadores' : 'Volver al inicio'}</button></div>`;
   }
   if (busy && (covered || passing)) {
@@ -407,10 +410,10 @@ function panel(v: PlayerView): string {
       <div class="buttons"><button class="primary" data-action="reveal">Soy ${name}, ver mis cartas</button></div>`;
   }
   return `<div class="turn"><h2>${name}</h2><p class="team ${v.myTeam}">${TEAM_NAME[v.myTeam]}</p><p class="left">${turnsToGo(v) === 1 ? 'Último turno' : `Faltan ${turnsToGo(v)} turnos`}</p></div>
-    <div class="cards" style="--n:${v.myHand.length > 4 ? 5 : 4}">${inOrder(v).map((c) => handCard(c, c.id === card, v.weather?.card)).join('')}</div>
+    <div class="cards${!session?.shared && (busy || waiting(v)) ? ' resting' : ''}" style="--n:${v.myHand.length > 4 ? 5 : 4}">${inOrder(v).map((c) => handCard(c, c.id === card, v.weather?.card)).join('')}</div>
     <div class="action">${proposal
       ? `<button class="primary" data-action="confirm">${proposal.type === 'fire' && proposal.other ? 'Quemar los dos' : MOVE_LABEL[proposal.type]}<small>${outcome(v, proposal)}</small></button>`
-      : `<p>${waiting(v) && activePlayer(v) !== v.me ? `Juega ${html(v.players[activePlayer(v)]!.name)}. Tocá la mesa para adelantar.` : busy || waiting(v) ? 'Tocá la mesa para adelantar.' : hint(v)}</p>`}</div>`;
+      : `<p>${busy ? 'Tocá la mesa para adelantar.' : waiting(v) ? `${html(v.players[v.turn]!.name)} está pensando.` : hint(v)}</p>`}</div>`;
 }
 
 /** What the chosen move does to the score. */
@@ -548,7 +551,7 @@ function drawHome() {
         `<label><input type="radio" name="count" id="count-${n}" value="${n}"${n === settings.count ? ' checked' : ''}><span>${n}</span></label>`).join('')}</fieldset>
       <fieldset class="count"><legend>¿Contra quién?</legend>${[['bots', 'Bots'], ['people', 'Personas']].map(([id, text]) =>
         `<label><input type="radio" name="rivals" id="${id}" value="${id}"${(id === 'bots') === !!settings.solo ? ' checked' : ''}><span>${text}</span></label>`).join('')}</fieldset>
-      <p id="solo"${settings.solo ? '' : ' hidden'}>${soloText()}</p>
+      <p id="solo"${settings.solo && settings.count === 4 ? '' : ' hidden'}>Jugás con un compañero bot contra otros dos.</p>
       <fieldset class="names shared"${settings.solo ? ' hidden' : ''}><legend>Nombres, en orden de mesa</legend>${settings.names.map((n, i) =>
         `<input id="name-${i}" maxlength="12" autocomplete="off" aria-label="Jugador ${i + 1}" placeholder="Jugador ${i + 1}" value="${html(n)}"${i >= settings.count ? ' hidden' : ''}>`).join('')}<p id="pairs"${settings.count === 4 ? '' : ' hidden'}>Cada renglón es un equipo.</p></fieldset>
       <label class="option shared"${settings.solo ? ' hidden' : ''}><input type="checkbox" id="hide-hands"${settings.hideHands ? ' checked' : ''}><span>Tapar las cartas entre turnos, para pasarse el teléfono</span></label>
@@ -556,24 +559,21 @@ function drawHome() {
     </form></main>`;
 }
 
-const soloText = () => (settings.count === 4 ? 'Jugás con un compañero bot contra otros dos.' : 'Jugás contra un bot.');
-
 app.addEventListener('input', (e) => {
   const t = e.target as HTMLInputElement;
   if (t.name === 'count') {
     settings.count = t.value === '2' ? 2 : 4;
     app.querySelectorAll<HTMLInputElement>('.names input').forEach((n, i) => { n.hidden = i >= settings.count; });
     app.querySelector<HTMLElement>('#pairs')!.hidden = settings.count !== 4;
-    app.querySelector('#solo')!.textContent = soloText();
   } else if (t.name === 'rivals') {
     settings.solo = t.value === 'bots';
-    app.querySelector<HTMLElement>('#solo')!.hidden = !settings.solo;
     app.querySelectorAll<HTMLElement>('.shared').forEach((el) => { el.hidden = !!settings.solo; });
   } else if (t.id === 'hide-hands') {
     settings.hideHands = t.checked;
   } else if (t.id.startsWith('name-')) {
     settings.names[Number(t.id.slice('name-'.length))] = t.value;
   }
+  app.querySelector<HTMLElement>('#solo')!.hidden = !settings.solo || settings.count !== 4;
   settingsSlot.save(settings);
 });
 // Touching the board while something is being shown jumps to its end, and does nothing else.

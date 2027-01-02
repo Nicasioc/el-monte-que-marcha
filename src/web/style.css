@@ -171,6 +171,8 @@ header::after { top: calc(100% - 9px); mask: var(--fringe-native-down) 0 0 / 120
 .cards [aria-pressed=true] { color: #fff; font-weight: 600; }
 .cards [aria-pressed=true] svg { transform: translateY(-3px) scale(1.11); box-shadow: 0 8px 14px rgb(10 20 15 / .55); }
 .cards .disabled svg > * { opacity: .4; }
+/* Bots are playing: the hand can be read but not touched. */
+.cards.resting button { opacity: .55; cursor: default; }
 .action .primary { width: 100%; }
 .action { min-height: 56px; display: grid; align-items: center; text-align: center; }
 
