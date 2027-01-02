@@ -20,7 +20,7 @@ export function createSound(on: boolean, withMusic: boolean) {
   const buffers = new Map<string, AudioBuffer>();
   const playing = new Set<GainNode>();
   const asked = new Set<string>();
-  let inGame = false;
+  let musicHere = false;
   let music: { source: AudioBufferSourceNode; gain: GainNode } | null = null;
 
   /** Gets the files ready before the first tap, so that it is heard too. What is turned off is not downloaded. */
@@ -55,11 +55,11 @@ export function createSound(on: boolean, withMusic: boolean) {
     else if (on) context?.resume().catch(() => {});
   });
 
-  /** Starts or ends the music, little by little. It is only heard during a game, if the player has it on in the menu. */
+  /** Starts or ends the music, little by little. It is heard where the screen asks for it, if the player has it on. */
   function setMusic() {
     if (!context) return;
     const buffer = buffers.get('music');
-    const wanted = on && withMusic && inGame;
+    const wanted = on && withMusic && musicHere;
     if (wanted && buffer && !music) {
       const { from, lasts, volume } = MUSIC;
       const source = new AudioBufferSourceNode(context, { buffer, loop: true, loopStart: from, loopEnd: from + lasts });
@@ -69,8 +69,8 @@ export function createSound(on: boolean, withMusic: boolean) {
       gain.gain.setTargetAtTime(volume, context.currentTime, 1);
       music = { source, gain };
     } else if (!wanted && music) {
-      music.gain.gain.setTargetAtTime(0, context.currentTime, 0.2);
-      music.source.stop(context.currentTime + 1.5);
+      music.gain.gain.setTargetAtTime(0, context.currentTime, 0.4);
+      music.source.stop(context.currentTime + 2.5);
       music = null;
     }
   }
@@ -101,9 +101,9 @@ export function createSound(on: boolean, withMusic: boolean) {
       on = value;
       if (on) { load(); wake(); } else { stop(); setMusic(); }
     },
-    /** Whether a game is being played: not before it starts, nor once it ends. */
-    set inGame(value: boolean) {
-      inGame = value;
+    /** Whether what is on the screen goes with music. */
+    set musicHere(value: boolean) {
+      musicHere = value;
       setMusic();
     },
     get music() { return withMusic; },
