@@ -104,9 +104,12 @@ header::after { top: calc(100% - 9px); mask: var(--fringe-native-down) 0 0 / 120
 .board > .soft { transition: transform .3s ease-out; text-decoration: none; }
 .notice {
   position: absolute; inset: 18px 0 auto; padding: 8px 10px; text-align: center; font-size: 15px; line-height: 1.35;
-  pointer-events: none; text-wrap: balance; white-space: pre-line; background: color-mix(in srgb, var(--canopy) 88%, transparent);
+  pointer-events: none; text-wrap: balance; background: color-mix(in srgb, var(--canopy) 88%, transparent);
 }
 .notice:empty { display: none; }
+@media (prefers-reduced-motion: no-preference) {
+  .notice { inset: auto; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); }
+}
 .board:not(.moved) ~ .recenter { display: none; }
 .recenter { position: absolute; left: 50%; bottom: 28px; transform: translateX(-50%); border-radius: 22px; background: var(--canopy); font-size: 14px; padding: 8px 14px; }
 

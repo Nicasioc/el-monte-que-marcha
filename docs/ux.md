@@ -52,6 +52,9 @@ Color never goes alone: shape, place or text says the same, as the round and spi
 ## Texts and buttons
 
 - A text says what the drawing does not. If the drawing has the number, the text leaves it out.
+- A move is not told in words while it happens: the name of who plays lights up, the card leaves from it and the board
+  shows the rest. Words are for who could not see it: the list when the phone changes hands, screen readers and games
+  with the animations off.
 - One short sentence says what to do now.
 - A button says everything that is behind it. If it opens two things, its name covers both.
 - Buttons are at least 44 pixels high. A tree too small to tap zooms in first.

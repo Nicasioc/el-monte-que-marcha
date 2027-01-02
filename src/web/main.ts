@@ -66,7 +66,7 @@ let confirming = false;
 /** The next change is the move confirmed here, so its card leaves from the hand. */
 let expectingMine = false;
 
-/** Milliseconds to read what a bot did before the next thing happens. */
+/** Milliseconds to see how the board is left by a bot before the next thing happens. */
 const BOT_PAUSE = 1000;
 /** Only when the phone goes around is there a hand to hide. */
 const hidesHands = () => !!session?.shared && settings.hideHands;
@@ -279,10 +279,10 @@ function draw() {
   }
   stage.clear();
   drawScene(v);
-  board.setTopMargin(hidesHands() ? 0 : session?.shared ? 58 : 82);
   const after = proposal ? boardAfter(v, proposal) : v.board;
   app.querySelector('header')!.innerHTML = header(v);
-  app.querySelector('.notice')!.textContent = (hidesHands() && !busy ? [] : news(v)).map((e) => narrate(e, v)).filter(Boolean).join(session?.shared ? ' ' : '\n');
+  // The board shows a move as it happens. In words it is for screen readers, and for whoever has the animations off.
+  app.querySelector('.notice')!.textContent = busy ? lastMoveEvents(v.events).map((e) => narrate(e, v)).filter(Boolean).join(' ') : '';
   app.querySelector('.hand')!.innerHTML = panel(v);
   // Until it is confirmed, a move is only marked: the trees stay as they are.
   drawBoard(v, proposal?.type === 'tree' ? after : v.board, proposal ? planMarks(proposal, v.board, after) : '');
@@ -357,21 +357,6 @@ function recap(v: PlayerView): string {
   return items.length ? `<ul class="recap">${items.join('')}</ul>` : '';
 }
 
-/** The last move, with the one before it if they were the two cards of the same turn: the other player has to know both. */
-function news(v: PlayerView): GameEvent[] {
-  const last = lastMoveEvents(v.events);
-  // Against bots, each move as it happens and then all of them together, until a card is chosen and the board needs the
-  // room. Nobody needs to be told their own, and the weather is already at the top.
-  if (!session?.shared) {
-    if (busy || waiting(v)) return last.filter((e) => !('player' in e) || e.player !== v.me);
-    return card ? [] : sinceLastTurn(v).filter((e) => 'player' in e);
-  }
-  const [move] = last;
-  const previous = v.events.at(-last.length - 1);
-  const sameTurn = v.playsLeft !== null && move && previous && 'player' in move && 'player' in previous && move.player === previous.player;
-  return sameTurn ? [previous, ...last] : last;
-}
-
 function narrate(e: GameEvent, v: PlayerView): string {
   const who = 'player' in e ? v.players[e.player]!.name : '';
   const tree = (id: string) => {
@@ -405,7 +390,7 @@ function panel(v: PlayerView): string {
       <div class="buttons"><button class="primary" data-action="again">Jugar otra vez</button><button class="soft" data-action="home">${session?.shared ? 'Cambiar jugadores' : 'Volver al inicio'}</button></div>`;
   }
   if (busy && (covered || passing)) {
-    // Who played and what is already over the board.
+    // The board shows who plays and what.
     return '<p class="skip">Tocá la mesa para adelantar.</p>';
   }
   const name = html(v.players[v.me]!.name);

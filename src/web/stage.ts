@@ -274,7 +274,7 @@ export function createStage(board: Board) {
     skip() { for (const a of running) a.finish(); },
     /** Plays a move on the board: the card travels and then does its work. Someone else's takes a little longer. */
     play(e: GameEvent, before: Tree[], after: Tree[], from: Rect | null, theirs: boolean, weather?: Weather | null): Promise<void> {
-      if (reduced.matches) return run(() => { if (theirs) wait(TIME.still); });
+      if (reduced.matches) return run(() => wait(TIME.still));
       return run(() => {
         const ms = theirs ? TIME.fromName : TIME.fromHand;
         if (e.type === 'discarded' && from) {

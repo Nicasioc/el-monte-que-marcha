@@ -136,4 +136,4 @@ export const page = (): string => `<h1>Card gallery</h1>
   ${section('hand-states', 'Cards in the hand', tiles(HAND.map(([label, c, selected, weather]) =>
     tile(label, `<div class="cards" style="--n:1">${handCard(c, selected, weather)}</div>`)), 'wide'))}
   ${section('boards', 'A board 11 trees wide, seen whole', Object.entries(boards).map(([name, { label }]) =>
-    `<div class="field" data-board="${name}"><p class="notice">${label}</p></div>`).join(''))}`;
+    `<div class="field" data-board="${name}"><p class="caption">${label}</p></div>`).join(''))}`;

@@ -19,3 +19,4 @@
 /* As wide as the screen, and as tall as the board needs. */
 #gallery .field { height: calc(min(100vw, 990px) * 6 / 13 + 40px); margin-bottom: 12px; }
 #gallery .board { pointer-events: none; }
+#gallery .caption { position: absolute; inset: 18px 0 auto; padding: 8px 16px; text-align: center; font-size: 15px; background: color-mix(in srgb, var(--canopy) 88%, transparent); }
