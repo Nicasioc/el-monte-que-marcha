@@ -474,16 +474,15 @@ function drawBoard(v: PlayerView, trees: Tree[], marks: string) {
     for (const a of trees) if (!first || a === first || areNeighbours(a, first)) eligible.add(a.card.id);
   }
 
-  // The first of two trees. Once the move is complete, its mark says which ones they are.
-  const chosen = new Set<string>(proposal ? [] : marked);
+  // The first of two trees already has its mark.
+  const first = !proposal && v.board.find((a) => a.card.id === marked[0]);
+  if (first && (type === 'fire' || type === 'transplant')) marks = planMark(type, first);
 
   const best = v.result && new Set(TEAMS.flatMap((e) => v.result!.forests[e].trees));
 
-  // A frame goes a little over the neighbours, so the trees that have one are drawn last.
-  const height = (a: Tree) => (chosen.has(a.card.id) ? 2 : eligible.has(a.card.id) ? 1 : 0);
-  const cards = trees.toSorted((a, b) => height(a) - height(b)).map((a) => {
+  const cards = trees.map((a) => {
     const id = a.card.id;
-    return boardTree(a, { eligible: eligible.has(id), chosen: chosen.has(id), planned: proposal?.type === 'tree' && proposal.card === id, faded: !!best && !best.has(id) });
+    return boardTree(a, { eligible: eligible.has(id), planned: proposal?.type === 'tree' && proposal.card === id, faded: best ? !best.has(id) : eligible.size > 0 && !eligible.has(id) });
   }).join('');
 
   const spots = active && type === 'tree'

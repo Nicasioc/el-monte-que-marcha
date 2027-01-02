@@ -109,10 +109,6 @@ header::after { top: calc(100% - 9px); mask: var(--fringe-native-down) 0 0 / 120
 .card { transform-box: fill-box; transform-origin: center; }
 .card.faded { opacity: .55; }
 .eligible { cursor: pointer; }
-.eligible .ring { stroke: #fff; stroke-width: 4; stroke-dasharray: 10 7; }
-.eligible .backing { stroke: var(--ink); stroke-width: 7; stroke-dasharray: none; }
-.chosen .ring { stroke: #fff; stroke-width: 6; stroke-dasharray: none; }
-.chosen .backing { stroke: var(--ink); stroke-width: 9; }
 .stage, .stage div, .stage i, .stage b { position: absolute; }
 .stage { inset: 0; overflow: hidden; pointer-events: none; }
 .stage.screen { position: fixed; z-index: 1; }
@@ -128,9 +124,13 @@ header::after { top: calc(100% - 9px); mask: var(--fringe-native-down) 0 0 / 120
 .chip text { fill: #fff; font-family: "Baloo 2", "Arial Rounded MT Bold", system-ui, sans-serif; font-weight: 800; text-anchor: middle; }
 .chip.water :not(text) { fill: #1f6fb2; }
 .chip.pest :not(text) { fill: #7b3a8c; }
+.chip.fire circle { fill: #c93a1e; }
+.chip.fire path { fill: #fff; }
 .chip.transplant circle { fill: #8a5a2b; }
 .chip.transplant path { fill: none; stroke: #fff; stroke-width: 5; stroke-linecap: round; stroke-linejoin: round; }
 .plan { pointer-events: none; }
+/* Dashed and breathing is what is not confirmed yet: the free spots and the marks of a move. */
+.plan > circle { stroke: #fff; stroke-width: 5; stroke-dasharray: 9.1 6; animation: breathe 1.6s ease-in-out infinite alternate; }
 .planned > use { opacity: .6; }
 .chip.total rect { fill: #fff; stroke: var(--ink); }
 .chip.total text { fill: var(--ink); }
@@ -140,7 +140,7 @@ header::after { top: calc(100% - 9px); mask: var(--fringe-native-down) 0 0 / 120
 .spot path { stroke: var(--ink); stroke-width: 6; stroke-linecap: round; }
 .board :focus-visible { outline: none; }
 .spot:focus-visible rect { stroke-width: 7; stroke-dasharray: none; }
-.card:focus-visible .ring { stroke-width: 9; }
+.card:focus-visible .ring { stroke: #fff; stroke-width: 7; }
 
 .hand {
   min-height: 218px; padding: 12px 16px max(12px, env(safe-area-inset-bottom));
@@ -298,7 +298,7 @@ dialog form { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .board > .soft, .soft .ground, header, .hand, header::after, .hand::before, .field::after { transition: none; }
-  .spreading, .sky b, .light, .crown, .spot { animation: none !important; }
+  .spreading, .sky b, .light, .crown, .spot, .plan > circle { animation: none !important; }
   /* Still, they would be marks on the ground that mean nothing. */
   .sky i { display: none; }
 }

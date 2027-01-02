@@ -69,16 +69,16 @@ export const teamCardArt = (e: Team): string => use(e === 'native' ? 'team-nativ
 export const svg = (art: string): string => `<svg viewBox="0 0 100 100" aria-hidden="true">${art}</svg>`;
 
 /** How a tree on the board looks at a given moment. */
-export type TreeState = { eligible?: boolean; chosen?: boolean; planned?: boolean; faded?: boolean };
+export type TreeState = { eligible?: boolean; planned?: boolean; faded?: boolean };
 
-/** A tree in its place on the board. Its frame runs along the edge, clear of the number and the tokens. It can be tapped when it is eligible. */
+/** A tree in its place on the board. It can be tapped when it is eligible, and only then does it take the keyboard. */
 export function boardTree(a: Tree, state: TreeState = {}): string {
-  const cls = ['card', state.eligible && 'eligible', state.chosen && 'chosen', state.planned && 'planned', state.faded && 'faded']
+  const cls = ['card', state.eligible && 'eligible', state.planned && 'planned', state.faded && 'faded']
     .filter(Boolean).join(' ');
   const label = `${a.card.team === 'native' ? 'Nativo' : 'Exótico'}, fuerza ${strength(a)}${a.burnt ? ', quemado' : ''}`;
   const button = state.eligible ? ` data-target="${a.card.id}" role="button" tabindex="0"` : ' role="img"';
   return `<g data-tree="${a.card.id}" transform="translate(${a.x * CELL} ${a.y * CELL}) scale(1.006)"><g class="${cls}"${button} aria-label="${label}">
-      ${treeArt(a)}<rect class="ring backing" x="-1" y="-1" width="102" height="102" rx="4"/><rect class="ring" x="-1" y="-1" width="102" height="102" rx="4"/></g></g>`;
+      ${treeArt(a)}<rect class="ring" x="3" y="3" width="94" height="94" rx="4"/></g></g>`;
 }
 
 /** The shadow of a tree on the ground. They go under all the trees, so that it only shows at the edge of the forest. */
@@ -90,17 +90,17 @@ export const boardSpot = ({ x, y }: { x: number; y: number }): string =>
   `<g class="spot" data-target="${x},${y}" role="button" tabindex="0" aria-label="Lugar libre, columna ${x}, fila ${y}" transform="translate(${x * CELL} ${y * CELL})"><rect x="8" y="8" width="84" height="84" rx="6"/><path d="M50 38V62M38 50H62"/></g>`;
 
 /**
- * What a chosen card is about to do to a tree, clear of its number and its tokens. A transplant is marked between its
- * two trees.
+ * What a chosen card is about to do to a tree. Its edge is dashed, like everything that is not confirmed, so that it does
+ * not look like a token. A transplant is marked between its two trees, or on the first one while the other is missing.
  */
 export function planMark(type: ActionCard['type'], a: { x: number; y: number }, b = a, text = ''): string {
-  const between = type === 'transplant';
-  const [x, y] = between ? [(a.x + b.x) / 2 + 0.5, (a.y + b.y) / 2 + 0.5] : [a.x + 0.28, a.y + 0.68];
+  const between = a !== b;
+  const [x, y] = between ? [(a.x + b.x) / 2 + 0.5, (a.y + b.y) / 2 + 0.5] : [a.x + 0.3, a.y + 0.66];
   const inside = {
-    water: `<circle r="23"/><text y="10" font-size="30">${text}</text>`,
-    pest: `<circle r="23"/><text y="10" font-size="30">${text}</text>`,
-    fire: use('token-fire', -24, -24, 48),
-    transplant: `<circle r="25"/><path transform="rotate(${a.x === b.x ? 90 : 0})" d="M-14 -7H13M6 -14L13 -7L6 0M14 7H-13M-6 0L-13 7L-6 14"/>`,
+    water: `<circle r="24"/><text y="10" font-size="28">${text}</text>`,
+    pest: `<circle r="24"/><text y="10" font-size="28">${text}</text>`,
+    fire: `<circle r="24"/><path transform="translate(-19.7 -21.1) scale(.394)" d="M52 10C56 28 78 36 78 62C78 80 66 90 50 90C34 90 22 80 22 63C22 50 30 44 33 32C38 38 40 42 41 46C48 38 53 26 52 10Z"/>`,
+    transplant: `<circle r="24"/><path transform="rotate(${between && a.x === b.x ? 90 : 0})" d="M-14 -7H13M6 -14L13 -7L6 0M14 7H-13M-6 0L-13 7L-6 14"/>`,
   }[type];
   return `<g class="chip plan ${type}" transform="translate(${x * CELL} ${y * CELL})">${inside}</g>`;
 }
