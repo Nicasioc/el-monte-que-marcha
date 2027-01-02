@@ -112,12 +112,12 @@ const CARD_NAME: Record<Card['type'], string> = {
 const isDisabled = (c: Card, weather?: Weather | null) =>
   (c.type === 'water' && weather === 'drought') || (c.type === 'transplant' && weather === 'mud');
 
-/** A card in the hand, with its name. */
+/** A card in the hand. Only the actions show their name: a tree and the points are in the drawing, and are still read aloud. */
 export const handCard = (c: Card, selected: boolean, weather?: Weather | null): string => {
   const extra = points(c, weather)?.text ?? '';
   const name = c.type === 'tree'
-    ? `${c.team === 'native' ? 'Nativo' : 'Exótico'}<span class="sr-only"> de ${c.value}</span>` : CARD_NAME[c.type];
-  return `<button type="button" data-card="${c.id}" aria-pressed="${selected}"${isDisabled(c, weather) ? ' class="disabled"' : ''}>${svg(cardArt(c, weather))}<span>${`${name} ${extra}`.trim()}</span></button>`;
+    ? `<span class="sr-only">${c.team === 'native' ? 'Nativo' : 'Exótico'} de ${c.value}</span>` : CARD_NAME[c.type];
+  return `<button type="button" data-card="${c.id}" aria-pressed="${selected}"${isDisabled(c, weather) ? ' class="disabled"' : ''}>${svg(cardArt(c, weather))}<span>${name}${extra && `<span class="sr-only"> ${extra}</span>`}</span></button>`;
 };
 
 /** The line around the forest that counts for a team, with its points on the top edge unless they are null. */
