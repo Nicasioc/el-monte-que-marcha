@@ -55,7 +55,8 @@ export function memoryStore(): Store {
 const LOOK = 1000;
 /**
  * Milliseconds without news before it stops looking for a room. Otherwise a page left open would keep the database awake
- * and use up the free hours of the month. It looks again when someone comes in or plays here.
+ * and use up the free hours of the month. It looks again when someone comes in, plays or
+ * touches their phone here.
  */
 const QUIET = 15 * 60 * 1000;
 const TABLE = `create table if not exists rooms (
@@ -119,7 +120,10 @@ export function postgresStore(pool: Pool, quiet = QUIET): Store {
   }
 
   return {
-    read: async (code) => (await query('select room from rooms where code = $1', [code])).rows[0]?.room ?? null,
+    async read(code) {
+      if (rooms.has(code)) wake(code);
+      return (await query('select room from rooms where code = $1', [code])).rows[0]?.room ?? null;
+    },
     async replace(code, before, after) {
       if (!before) await query(FORGET);
       const { rowCount } = before

@@ -27,6 +27,8 @@ export type OnlineEvents = {
 /** Milliseconds between checks that the connection is alive, and how long an answer can take. */
 const CHECK = 20000;
 const ANSWER = 4000;
+/** Milliseconds between telling the server that someone is looking, however much they touch the screen. */
+const LOOK = 60000;
 /** Milliseconds without a connection before telling the player. */
 const PATIENCE = 2500;
 const RETRY = { first: 300, longest: 5000 };
@@ -138,17 +140,29 @@ export function playOnline(hello: Omit<Hello, 'type' | 'version'>, events: Onlin
     }
   }
 
+  /** The server stops looking for news in a quiet game until somebody is there. */
+  let looked = Date.now();
+  function look() {
+    if (document.visibilityState === 'hidden' || Date.now() - looked < LOOK) return;
+    looked = Date.now();
+    send({ type: 'look' });
+  }
+
   function close() {
     closed = true;
     [retry, answer, patience].forEach(clearTimeout);
     clearInterval(checking);
     document.removeEventListener('visibilitychange', check);
+    document.removeEventListener('visibilitychange', look);
+    document.removeEventListener('pointerdown', look);
     window.removeEventListener('online', check);
     socket?.close();
   }
 
   const checking = setInterval(check, CHECK);
   document.addEventListener('visibilitychange', check);
+  document.addEventListener('visibilitychange', look);
+  document.addEventListener('pointerdown', look);
   window.addEventListener('online', check);
   connect();
   return { close };

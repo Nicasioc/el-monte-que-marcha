@@ -91,8 +91,11 @@ test('a player who comes back has the same seat, and nobody else fits', { timeou
   const beto = await phone(1, { code });
   const before = await beto.until(isView);
   beto.close();
-  const back = await (await phone(0, { code, key: beto.key })).until(isView);
-  assert.deepEqual(back, before);
+  const again = await phone(0, { code, key: beto.key });
+  assert.deepEqual(await again.until(isView), before);
+  again.replies.length = 0;
+  again.send({ type: 'look' });
+  assert.deepEqual(await again.until(isView), before);
   assert.equal((await (await phone(1, { code })).until(isRefused)).reason, 'full');
 });
 

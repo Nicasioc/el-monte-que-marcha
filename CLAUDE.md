@@ -51,7 +51,7 @@ worth to play last. Before changing a rule for its balance, check it with the on
   checks every move and sends each player only their `PlayerView`. There can be several copies and any of them can stop at
   any time, so a room is only true in the database: `change` goes up with each write and a write over an older one fails.
   A copy tells its own players at once and looks every second for what the others wrote, until a room has been quiet for
-  15 minutes: an open page must not use up the free hours of the database. Everything that arrives is untrusted: what is
+  15 minutes: an open page must not use up the free hours of the database. Touching a phone wakes it up. Everything that arrives is untrusted: what is
   saved is built from the game, never copied from a message, and the limits are at the top of `server.ts` and `store.ts`. There is no lobby and no
   accounts: the code in the link is the room, and a random key kept in each phone is the seat. `local.ts` is the same
   server on this computer.

@@ -28,7 +28,7 @@ export function respond(room: Room | null, key: string, request: Request, dice: 
   }
   if (player < 0) return 'missing';
   const { game } = room;
-  if (!game) return room;
+  if (!game || request.type === 'look') return room;
   if (request.type === 'again') return game.phase === 'end' ? deal(room, dice) : room;
   if (request.at !== momentOf(room.round, game)) return room;
   try {
