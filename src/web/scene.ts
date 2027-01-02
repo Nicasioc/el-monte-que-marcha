@@ -63,11 +63,16 @@ const SOIL: Record<Weather | 'none', { patch: string; line: string; pool?: strin
   spring: { patch: '#82c558', line: '#5ba13d' },
   frost: { patch: '#b9dbe8', line: '#8fc0d6' },
   hail: { patch: '#71859f', line: '#9fb2c6' },
-  dew: { patch: '#86cdaa', line: '#5cae8b' },
+  dew: { patch: '#90d4b1', line: '#74bf9b' },
   regrowth: { patch: '#4c3e35', line: '#30261f' },
 };
 
-function ground(weather: Weather | 'none'): string {
+const DEW = { tufts: 44, lights: 4 };
+const BLADES = 'M0 0l-7 -12m7 12l0 -17m0 17l7 -12';
+/** Where the drops hang from a tuft of grass: from one or two of its blades. */
+const drops = (i: number) => ([[-7, -12], [0, -17], [7, -12]] as const).filter((_, k) => (i + k) % 3 > (i % 2));
+
+function ground(weather: Weather | 'none', light?: number): string {
   const r = seeded(7);
   const { patch, line, pool, shine } = SOIL[weather];
   /** Scatters drawings. Whatever crosses an edge is drawn on the other side too, so the square repeats without a seam. */
@@ -78,6 +83,11 @@ function ground(weather: Weather | 'none'): string {
   }).join('');
   const blob = (size: number, tone: string, turn: number) => `<path transform="scale(1.5 1) rotate(${turn % 90})" d="${round(size, 7)}" fill="${tone}"/>`;
   const patches = scatter(15, 260, (i) => blob(50 + (i % 4) * 26, patch, i * 37));
+  // The same tufts as below, because the numbers are the same, with the light of some of them and nothing else.
+  if (light !== undefined) {
+    return `<defs><radialGradient id="l"><stop stop-color="#f4fffb"/><stop offset=".3" stop-color="#e2fff5" stop-opacity=".55"/><stop offset="1" stop-color="#e2fff5" stop-opacity="0"/></radialGradient></defs>${
+      scatter(DEW.tufts, 40, (i) => (i % DEW.lights === light ? drops(i).slice(0, 1).map(([x, y]) => `<circle cx="${x}" cy="${y}" r="17" fill="url(#l)"/>`).join('') : ''))}`;
+  }
   const tufts = () => scatter(50, 20, () => `<path d="M0 0l-5 -11m5 11l0 -15m0 15l5 -11" stroke="${line}" stroke-width="2.5" stroke-linecap="round" fill="none"/>`);
   const pools = () => scatter(9, 200, (i) => {
     const s = 30 + (i % 3) * 18;
@@ -107,8 +117,8 @@ function ground(weather: Weather | 'none'): string {
       `<g transform="scale(${0.8 + (i % 3) * 0.3})">${range(5).map((k) => `<circle cx="${(Math.cos(k * 1.257) * 8).toFixed(1)}" cy="${(Math.sin(k * 1.257) * 8).toFixed(1)}" r="6" fill="${['#ff8fb8', '#fff', '#ffd94f'][i % 3]}"/>`).join('')}<circle r="5" fill="${i % 3 === 2 ? '#e8743b' : '#f2b42c'}"/></g>`);
     case 'frost': case 'hail': return patches + scatter(28, 40, (i) =>
       `<g transform="rotate(${i * 17}) scale(${0.7 + (i % 3) * 0.5})" stroke="${line}" stroke-width="3.5" stroke-linecap="round" fill="none">${range(3).map((k) => `<path transform="rotate(${k * 60})" d="M-16 0H16M-11 -5L-6 0L-11 5M11 -5L6 0L11 5"/>`).join('')}</g>`);
-    case 'dew': return patches + tufts() + scatter(44, 20, (i) =>
-      `<g transform="scale(${0.6 + (i % 4) * 0.3})"><circle r="11" fill="#dffcff" opacity=".85"/><circle cx="2" cy="3" r="8" fill="#8fdbe8"/><circle cx="-4" cy="-4" r="3" fill="#fff"/></g>`);
+    case 'dew': return patches + scatter(DEW.tufts, 40, (i) => `<path d="${BLADES}" stroke="${line}" stroke-width="2.5" stroke-linecap="round" fill="none"/>${
+      drops(i).map(([x, y]) => `<circle cx="${x}" cy="${y}" r="4" fill="#d3f3ea"/><circle cx="${x + 1}" cy="${y + 1}" r="2.4" fill="#a9dfd9"/>`).join('')}`);
     case 'regrowth': return patches + scatter(17, 50, () =>
       '<circle r="21" fill="#120d0a"/><circle r="15" fill="#6b4a30"/><circle r="9" fill="#8d6541"/><path d="M0 2C-22 2 -26 -12 -26 -20C-10 -20 0 -12 0 2C0 -16 12 -26 30 -24C30 -8 18 2 0 2Z" fill="#9be15a"/>');
     default: return patches + tufts();
@@ -128,8 +138,8 @@ function sky(weather: Weather | 'none'): string {
     case 'spring': return bits(20, 8000);
     case 'drought': return bits(12, 5000);
     case 'heat': return '<b></b><b></b>';
-    case 'dew': case 'regrowth': return bits(20, 5200);
-    case 'mud': return '';
+    case 'regrowth': return bits(20, 5200);
+    case 'dew': case 'mud': return '';
     default: return '<b></b><b></b><b></b>';
   }
 }
@@ -142,8 +152,13 @@ function grove(team: Team): string {
 }
 
 /** Everything under the trees of a game. `winner` is there only at the end. */
-export const scene = (weather: Weather | null, winner: Team | null = null): string =>
-  `<div class="ground" style='background-image:${url(TILE, TILE, ground(weather ?? 'none'))}'></div><div class="sky">${sky(weather ?? 'none')}</div>${winner ? grove(winner) : ''}`;
+export function scene(weather: Weather | null, winner: Team | null = null): string {
+  const now = weather ?? 'none';
+  const layer = (cls: string, content: string) => `<div class="${cls}" style='background-image:${url(TILE, TILE, content)}'></div>`;
+  // The light of the dew goes with the ground, on its own drops, a few of them at a time.
+  const lights = now === 'dew' ? range(DEW.lights).map((i) => layer('ground light', ground(now, i))).join('') : '';
+  return `${layer('ground', ground(now))}${lights}<div class="sky">${sky(now)}</div>${winner ? grove(winner) : ''}`;
+}
 
 /** Two forests with a clearing between them, in any weather, and the title over it. */
 export function cover(title: string): { weather: Weather; art: string } {

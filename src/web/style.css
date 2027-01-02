@@ -186,8 +186,12 @@ header::after { top: calc(100% - 9px); mask: var(--fringe-native-down) 0 0 / 120
 [data-weather=heat] .sky b { inset: -30%; background: radial-gradient(circle at 78% 20%, rgb(255 240 150 / .95), rgb(255 200 80 / .5) 26%, transparent 52%); animation: glow 3.2s ease-in-out infinite alternate; }
 [data-weather=heat] .sky b + b { animation-delay: -1.6s; opacity: .5; }
 @keyframes glow { to { transform: scale(1.18); } }
-[data-weather=dew] .sky i { width: calc(30px * var(--s)); aspect-ratio: 1; background: #fff; clip-path: polygon(50% 0, 57% 43%, 100% 50%, 57% 57%, 50% 100%, 43% 57%, 0 50%, 43% 43%); animation-name: glint; animation-timing-function: ease-in-out; }
-@keyframes glint { from, 30%, 70%, to { transform: scale(0) rotate(-30deg); } 50% { transform: none; } }
+/* Dew: some drops catch the light, little by little, and are off most of the time. */
+.light { opacity: 0; animation: light 12s ease-in-out infinite; }
+.light:nth-child(3) { animation-delay: 3s; }
+.light:nth-child(4) { animation-delay: 6s; }
+.light:nth-child(5) { animation-delay: 9s; }
+@keyframes light { from, 30%, to { opacity: 0; } 12%, 18% { opacity: .8; } }
 [data-weather=regrowth] .sky i { width: calc(17px * var(--s)); aspect-ratio: 1.5; border-radius: 80% 0 80% 20%; background: #9be15a; animation-name: rise; }
 @keyframes rise { from { transform: translateY(70px) rotate(-40deg) scale(.4); opacity: 0; } 50% { opacity: .95; } to { transform: translate(30px, -90px) rotate(50deg); opacity: 0; } }
 [data-weather=none] .sky b { left: -20%; top: 12%; width: 46%; aspect-ratio: 2.1; border-radius: 50%; background: #22441f; opacity: .2; animation: cloud 26s linear infinite; }
@@ -299,7 +303,7 @@ dialog form { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 18px; }
 }
 @media (prefers-reduced-motion: reduce) {
   .board > .soft, .soft .ground, header, .hand, header::after, .hand::before, .field::after { transition: none; }
-  .spreading, .sky b, .crown, .spot { animation: none !important; }
+  .spreading, .sky b, .light, .crown, .spot { animation: none !important; }
   /* Still, they would be marks on the ground that mean nothing. */
   .sky i { display: none; }
 }
