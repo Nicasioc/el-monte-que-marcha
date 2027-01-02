@@ -8,7 +8,7 @@ import {
 } from '../rules/index.ts';
 import type { Card, Tree, Weather, Team, GameEvent, Move, PlayerView } from '../rules/index.ts';
 import { forgetLocal, resumeLocal, startLocal, startSolo } from '../session/local.ts';
-import { SERVER, onlineGame, playOnline, rememberOnline } from '../session/online.ts';
+import { onlineGame, playOnline, rememberOnline } from '../session/online.ts';
 import { isSecret, newSecret } from '../session/protocol.ts';
 import type { Session } from '../session/session.ts';
 import { slot } from '../session/storage.ts';
@@ -53,7 +53,6 @@ const settings = ((): Settings => {
   return s?.names?.length === 4 ? s : { mode: 'bots', count: 4, names: ['', '', '', ''], hideHands: true };
 })();
 settings.mode ??= settings.solo ? 'bots' : 'phone';
-if (settings.mode === 'online' && !SERVER) settings.mode = 'bots';
 
 // ---------- Screen state ----------
 let session: Session | null = null;
@@ -635,7 +634,7 @@ function drawHome() {
   fitHome();
 }
 
-const MODES = ([['bots', 'Bots'], ['phone', 'Un teléfono'], ['online', 'En línea']] as const).filter(([id]) => id !== 'online' || SERVER);
+const MODES = [['bots', 'Bots'], ['phone', 'Un teléfono'], ['online', 'En línea']] as const;
 
 /** Leaves only what the chosen way to play needs. */
 function fitHome() {
@@ -851,10 +850,10 @@ window.addEventListener('hashchange', () => location.reload());
 
 const invitation = location.hash.slice(1);
 const { code: current, name: myName } = onlineGame();
-if (SERVER && isSecret(invitation) && invitation !== current) {
+if (isSecret(invitation) && invitation !== current) {
   drawHome();
   invited(invitation);
-} else if (SERVER && current) {
+} else if (current) {
   drawHome();
   join(current, myName);
 } else enter(resumeLocal());
