@@ -110,10 +110,17 @@ header::after { top: calc(100% - 9px); mask: var(--fringe-native-down) 0 0 / 120
 .card.faded { opacity: .55; }
 .eligible { cursor: pointer; }
 .stage, .stage div, .stage i, .stage b { position: absolute; }
-.stage { inset: 0; overflow: hidden; pointer-events: none; }
+.stage { inset: 0; overflow: hidden; pointer-events: none; transform-origin: 0 0; }
 .stage.screen { position: fixed; z-index: 1; }
 .stage i, .stage b { inset: 0; }
+/* From bottom to top: what is left behind, the lines of the forests, what moves and the points. */
+.stage > div { z-index: 2; }
+.stage > .under { z-index: 0; }
+.stage > .lines { z-index: 1; }
+.stage > .points { z-index: 3; }
+.lines rect, .lines text, .points path { display: none; }
 .stage svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.stage .edge { overflow: hidden; }
 .flying svg { border-radius: 6px; overflow: hidden; box-shadow: 0 6px 14px rgb(20 22 15 / .4); }
 .two-sided i { backface-visibility: hidden; }
 .walker svg { border-radius: 8%; overflow: hidden; }
@@ -155,8 +162,9 @@ header::after { top: calc(100% - 9px); mask: var(--fringe-native-down) 0 0 / 120
 .cards { display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr)); gap: 8px; }
 .cards button { padding: 0; font-size: 13px; line-height: 1.7; }
 .cards svg { display: block; width: 100%; margin-bottom: 6px; border-radius: 10px; }
+/* The chosen card comes out of the hand. */
 .cards [aria-pressed=true] { color: #fff; font-weight: 600; }
-.cards [aria-pressed=true] svg { box-shadow: 0 0 0 3px var(--canopy), 0 0 0 7px #fff; }
+.cards [aria-pressed=true] svg { transform: translateY(-3px) scale(1.11); box-shadow: 0 8px 14px rgb(10 20 15 / .55); }
 .cards .disabled svg > * { opacity: .4; }
 .action .primary { width: 100%; }
 .action { min-height: 56px; display: grid; align-items: center; text-align: center; }

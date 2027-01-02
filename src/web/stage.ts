@@ -5,7 +5,7 @@
  */
 import type { GameEvent, Tree, Weather } from '../rules/index.ts';
 import type { Board, Rect } from './board.ts';
-import { cardArt, cardBack, svg, treeArt } from './cards.ts';
+import { cardArt, cardBack, outlines, svg, treeArt } from './cards.ts';
 
 type Point = { x: number; y: number };
 export type Caption = { name: string; effect: string };
@@ -13,8 +13,11 @@ export type Caption = { name: string; effect: string };
 /** Milliseconds. Skipping a scene jumps to its end. */
 const TIME = {
   fromHand: 420, fromName: 560, walk: 1250, spread: 420,
-  still: 800, turnOver: 420, read: 1300, stow: 320, forest: 420,
+  still: 800, lift: 150, turnOver: 420, read: 1300, stow: 320, forest: 420,
 };
+
+/** How much a tree grows while a card works on it. 1 leaves it as it is. */
+const LIFT: number = 1.14;
 
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
 
@@ -63,6 +66,8 @@ export function createStage(board: Board) {
     clear();
     const mine = scene;
     build();
+    const along = reduced.matches ? null : board.followGlide(field);
+    if (along) running.add(along);
     try {
       await Promise.all([...running].map((a) => a.finished));
     } catch { /* replaced */ }
@@ -87,12 +92,12 @@ export function createStage(board: Board) {
     host.append(el);
     return el;
   }
-  const hide = (id: string) => {
-    const el = board.tree(id);
+  const conceal = (el: SVGElement | null) => {
     if (!el) return;
     el.style.opacity = '0';
     hidden.add(el);
   };
+  const hide = (id: string) => conceal(board.tree(id));
   const shift = (from: Rect, to: Rect): Point =>
     ({ x: from.left + from.size / 2 - to.left - to.size / 2, y: from.top + from.size / 2 - to.top - to.size / 2 });
   const dust = (at: Rect, delay: number) => {
@@ -120,7 +125,7 @@ export function createStage(board: Board) {
   /** Two trees trade places, each keeping to its right so they pass side by side. */
   function walk(trees: { id: string; art: string; from: Rect; to: Rect }[], start: number) {
     const ms = TIME.walk;
-    for (const { to } of trees) layer(field, to, svg(PIT));
+    for (const { to } of trees) layer(field, to, svg(PIT)).className = 'under';
     for (const { id, art, from, to } of trees) {
       hide(id);
       const d = shift(from, to);
@@ -152,27 +157,53 @@ export function createStage(board: Board) {
     }
   }
 
-  /** The tree as it was, over the one already changed, until the effect reaches it. */
-  const asItWas = (before: Tree) => layer(field, board.place(before), svg(treeArt(before)));
+  /** The lines of the forests as they were. They stay until what changes them is over. */
+  function keepLines(before: Tree[]) {
+    board.svg.querySelectorAll<SVGElement>('.forest').forEach(conceal);
+    const lines = svg(outlines(before));
+    layer(field, board.place({ x: 0, y: 0 }), lines).className = 'lines';
+    layer(field, board.place({ x: 0, y: 0 }), lines).className = 'points';
+  }
 
-  function water(before: Tree, start: number) {
-    const was = asItWas(before);
+  /**
+   * A tree that is about to change, in place of the one on the board: how it ends up, with how it was on top and its piece
+   * of the line over both. It rises while the effect lasts, unless `ms` is missing.
+   */
+  function changing(id: string, before: Tree[], after: Tree[], start = 0, ms?: number) {
+    const [was, is] = [before, after].map((trees) => trees.find((a) => a.card.id === id)!) as [Tree, Tree];
+    hide(id);
+    const edge = `<svg class="edge" viewBox="${was.x * 100} ${was.y * 100} 100 100">${outlines(before, false)}</svg>`;
+    const el = layer(field, board.place(was), `<i>${svg(treeArt(is))}</i><i class="was">${svg(treeArt(was))}</i><i>${edge}</i>`);
+    if (ms && LIFT > 1) {
+      const [low, high] = [{ transform: 'none', boxShadow: '0 0 0 rgb(10 20 15 / 0)' }, { transform: `scale(${LIFT})`, boxShadow: '0 8px 14px rgb(10 20 15 / .5)' }];
+      const all = ms + 2 * TIME.lift;
+      go(el, [low, { ...high, offset: TIME.lift / all }, { ...high, offset: 1 - TIME.lift / all }, low], all, Math.max(0, start - TIME.lift));
+    }
+    const add = (content: string) => {
+      const i = document.createElement('i');
+      i.innerHTML = content;
+      el.append(i);
+      return i;
+    };
+    return { was: el.querySelector('.was')!, add };
+  }
+  type Changing = ReturnType<typeof changing>;
+
+  function water({ was, add }: Changing, start: number) {
     go(was, [{ opacity: 1 }, { opacity: 0 }], 200, start + 300);
-    const at = board.place(before);
     const drops: [number, number][] = [[26, 30], [55, 22], [78, 38], [38, 58], [66, 64], [22, 74], [50, 46]];
     drops.forEach(([x, y], i) => {
-      const el = layer(field, at, `<svg viewBox="0 0 100 100"><g transform="translate(${x} ${y}) scale(1.3)">${DROP}</g></svg>`);
+      const el = add(`<svg viewBox="0 0 100 100"><g transform="translate(${x} ${y}) scale(1.3)">${DROP}</g></svg>`);
       go(el, [{ transform: 'translateY(-45%) scale(1.1)', opacity: 0 }, { opacity: 1, offset: 0.25 }, { transform: 'none', opacity: 1, offset: 0.8 }, { transform: 'none', opacity: 0 }], 380, start + i * 45, 'ease-in');
     });
   }
 
-  function pest(before: Tree, start: number) {
-    const was = asItWas(before);
+  function pest({ was, add }: Changing, start: number) {
     go(was, [0, -3, 3, -3, 3, 0].map((r) => ({ transform: `rotate(${r}deg)` })), 320, start + 250);
     go(was, [{ opacity: 1 }, { opacity: 0 }], 160, start + 450);
     const ways: [y: number, angle: number][] = [[30, 0], [55, 12], [76, -10]];
     ways.forEach(([y, angle], i) => {
-      const el = layer(field, board.place(before), `<svg viewBox="0 0 100 100"><g transform="translate(45 ${y}) rotate(${angle}) scale(1.15)">${CATERPILLAR}</g></svg>`);
+      const el = add(`<svg viewBox="0 0 100 100"><g transform="translate(45 ${y}) rotate(${angle}) scale(1.15)">${CATERPILLAR}</g></svg>`);
       go(el, [
         { transform: 'translateX(55%)', opacity: 0 },
         { transform: 'translateX(38%) scaleX(.82)', opacity: 1, offset: 0.25 },
@@ -184,11 +215,10 @@ export function createStage(board: Board) {
   }
 
   /** The fire crosses the tree in one direction and leaves it burnt behind. */
-  function fire(before: Tree, start: number, { x, y }: Point) {
-    const was = asItWas(before);
+  function fire({ was, add }: Changing, start: number, { x, y }: Point) {
     const inset = (p: number) => `inset(${[y > 0 ? p : 0, x < 0 ? p : 0, y < 0 ? p : 0, x > 0 ? p : 0].map((n) => `${n}%`).join(' ')})`;
     go(was, [{ clipPath: inset(0) }, { clipPath: inset(100) }], 440, start + 80, 'linear');
-    const el = layer(field, board.place(before), `<i style="transform:rotate(${(Math.atan2(y, x) * 180) / Math.PI}deg)"><svg viewBox="0 0 100 100">${FIRE_FRONT}</svg></i>`);
+    const el = add(`<i style="transform:rotate(${(Math.atan2(y, x) * 180) / Math.PI}deg)"><svg viewBox="0 0 100 100">${FIRE_FRONT}</svg></i>`);
     const at = (n: number) => `translate(${x * n}%, ${y * n}%)`;
     go(el, [{ transform: `${at(-55)} scale(.6)`, opacity: 0 }, { transform: at(-40), opacity: 1, offset: 0.18 }, { transform: at(40), opacity: 1, offset: 0.82 }, { transform: `${at(55)} scale(.6)`, opacity: 0 }], 600, start, 'linear');
   }
@@ -203,6 +233,7 @@ export function createStage(board: Board) {
       fly(cardArt({ id: type, type }, weather), from, small, ms, true);
       return ms * 0.8;
     };
+    if (e.type !== 'planted') keepLines(before);
     switch (e.type) {
       case 'planted': {
         const tree = after.find((a) => a.card.id === e.card)!;
@@ -217,15 +248,18 @@ export function createStage(board: Board) {
         walk([{ id: e.a, art: treeArt(find(e.a)), from: a, to: b }, { id: e.b, art: treeArt(find(e.b)), from: b, to: a }], start);
         break;
       }
-      case 'water': water(find(e.tree), send(e.type, board.place(find(e.tree)))); break;
-      case 'pest': pest(find(e.tree), send(e.type, board.place(find(e.tree)))); break;
+      case 'water': case 'pest': {
+        const start = send(e.type, board.place(find(e.tree)));
+        (e.type === 'water' ? water : pest)(changing(e.tree, before, after, start, 650), start);
+        break;
+      }
       case 'fire': {
         const tree = find(e.tree);
         const start = send(e.type, board.place(tree));
         const other = e.other ? find(e.other) : null;
         const way = other ? { x: other.x - tree.x, y: other.y - tree.y } : { x: 1, y: 0 };
-        fire(tree, start, way);
-        if (other) fire(other, start + TIME.spread, way);
+        fire(changing(e.tree, before, after, start, 600), start, way);
+        if (e.other) fire(changing(e.other, before, after, start + TIME.spread, 600), start + TIME.spread, way);
         break;
       }
     }
@@ -251,19 +285,20 @@ export function createStage(board: Board) {
       });
     },
 
-    /** What a weather does to the trees when it comes up. They come as they were before. */
-    arrive(weather: Weather, trees: Tree[]): Promise<void> {
+    /** What a weather does to the trees it changes when it comes up. */
+    arrive(weather: Weather, changed: string[], before: Tree[], after: Tree[]): Promise<void> {
       if (reduced.matches) return run(() => wait(TIME.still));
       return run(() => {
-        for (const [i, tree] of trees.entries()) {
+        keepLines(before);
+        for (const [i, id] of changed.entries()) {
+          const tree = changing(id, before, after);
           if (weather === 'dew') {
             water(tree, i * 60);
             continue;
           }
-          const was = asItWas(tree);
-          if (weather === 'hail') go(was, [0, -4, 4, -4, 4, 0].map((r) => ({ transform: `rotate(${r}deg)` })), 320, i * 60);
-          go(was, [{ opacity: 1 }, { opacity: 0 }], 260, 320 + i * 60);
-          dust(board.place(tree), 320 + i * 60);
+          if (weather === 'hail') go(tree.was, [0, -4, 4, -4, 4, 0].map((r) => ({ transform: `rotate(${r}deg)` })), 320, i * 60);
+          go(tree.was, [{ opacity: 1 }, { opacity: 0 }], 260, 320 + i * 60);
+          dust(board.place(before.find((a) => a.card.id === id)!), 320 + i * 60);
         }
       });
     },

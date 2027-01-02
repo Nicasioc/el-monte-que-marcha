@@ -10,7 +10,7 @@ import type { Card, Tree, Weather, Team, GameEvent, Move, PlayerView } from '../
 import { forgetLocal, resumeLocal, startLocal } from '../session/local.ts';
 import type { Session } from '../session/session.ts';
 import { slot } from '../session/storage.ts';
-import { forestOutline, cardArt, boardSpot, boardTree, definitions, handCard, planMark, treeShadow, weatherArt, cardBack, svg } from './cards.ts';
+import { outlines, cardArt, boardSpot, boardTree, definitions, handCard, planMark, treeShadow, weatherArt, cardBack, svg } from './cards.ts';
 import { createBoard } from './board.ts';
 import type { Rect } from './board.ts';
 import { cover, scene } from './scene.ts';
@@ -138,7 +138,7 @@ async function show(next: PlayerView, mine: boolean) {
       await stage.play(event, before, view.board, start, !mine, view.weather?.card);
       if (session !== showing) return;
     } else if (event.changed.length > 0) {
-      await stage.arrive(event.weather, event.changed);
+      await stage.arrive(event.weather, event.changed.map((a) => a.card.id), before, view.board);
       if (session !== showing) return;
     }
   }
@@ -493,10 +493,7 @@ function drawBoard(v: PlayerView, trees: Tree[], marks: string) {
   const xs = v.board.length ? v.board.map((a) => a.x) : [0];
   const ys = v.board.length ? v.board.map((a) => a.y) : [0];
   // With a move chosen the button has the points, and the mark of the move needs the room.
-  const { forests } = computeResult(trees);
-  const outlines = TEAMS.map((t) =>
-    forestOutline(t, trees.filter((a) => forests[t].trees.includes(a.card.id)), proposal ? null : forests[t].points, trees)).join('');
-  board.draw(trees.map(treeShadow).join('') + spots + cards + outlines + marks, {
+  board.draw(trees.map(treeShadow).join('') + spots + cards + outlines(trees, !proposal) + marks, {
     x0: Math.min(...xs) - 1, x1: Math.max(...xs) + 1, y0: Math.min(...ys) - 1, y1: Math.max(...ys) + 1,
   });
 }
@@ -506,9 +503,7 @@ function teach() {
   const tree = (team: Team, value: number, x: number, y: number, more: Partial<Tree> = {}): Tree =>
     ({ card: { id: `${team}-${x}-${y}`, type: 'tree', team, value }, x, y, waterings: 0, pests: 0, burnt: false, ...more });
   const table = (trees: Tree[], extra = '') => {
-    const { forests } = computeResult(trees);
-    const lines = TEAMS.map((t) => forestOutline(t, trees.filter((a) => forests[t].trees.includes(a.card.id)), forests[t].points, trees)).join('');
-    return `<div class="table"><svg viewBox="-15 -45 330 260" aria-hidden="true">${extra}${trees.map((a) => boardTree(a)).join('')}${lines}</svg></div>`;
+    return `<div class="table"><svg viewBox="-15 -45 330 260" aria-hidden="true">${extra}${trees.map((a) => boardTree(a)).join('')}${outlines(trees)}</svg></div>`;
   };
   const own = [tree('native', 3, 0, 0), tree('native', 2, 0, 1), tree('exotic', 4, 1, 0), tree('native', 1, 2, 1)];
   const actions = (['water', 'pest', 'transplant', 'fire'] as const).map((type) => svg(cardArt({ id: '', type }))).join('');

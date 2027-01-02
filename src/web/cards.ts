@@ -1,5 +1,5 @@
 // The cards are the SVG files in the `cards` folder. To change a drawing, just replace its file.
-import { actionPoints, strength } from '../rules/index.ts';
+import { TEAMS, actionPoints, computeResult, strength } from '../rules/index.ts';
 import type { ActionCard, Tree, Card, Weather, Team } from '../rules/index.ts';
 import { CELL } from './board.ts';
 
@@ -121,7 +121,7 @@ export const handCard = (c: Card, selected: boolean, weather?: Weather | null): 
 };
 
 /** The line around the forest that counts for a team, with its points on the top edge unless they are null. */
-export function forestOutline(team: Team, trees: Tree[], points: number | null, all: Tree[] = trees): string {
+function forestOutline(team: Team, trees: Tree[], points: number | null, all: Tree[] = trees): string {
   const occupied = (t: Tree) => all.some((a) => a.x === t.x && a.y === t.y - 1);
   if (trees.length === 0) return '';
   const has = (x: number, y: number) => trees.some((a) => a.x === x && a.y === y);
@@ -140,4 +140,11 @@ export function forestOutline(team: Team, trees: Tree[], points: number | null, 
   const top = trees.toSorted((a, b) => Number(occupied(a)) - Number(occupied(b)) || a.y - b.y || a.x - b.x)[0]!;
   const [cx, cy] = [(top.x + 0.5) * CELL, top.y * CELL];
   return `<g class="forest ${team}" aria-hidden="true"><path class="casing" d="${lines}"/><path d="${lines}"/>${points === null ? '' : `<rect x="${cx - 27}" y="${cy - 31}" width="54" height="38" rx="19"/><text x="${cx}" y="${cy - 1}" font-size="32">${points}</text>`}</g>`;
+}
+
+/** The lines around the forests that count on a board. */
+export function outlines(trees: Tree[], withPoints = true): string {
+  const { forests } = computeResult(trees);
+  return TEAMS.map((t) =>
+    forestOutline(t, trees.filter((a) => forests[t].trees.includes(a.card.id)), withPoints ? forests[t].points : null, trees)).join('');
 }
