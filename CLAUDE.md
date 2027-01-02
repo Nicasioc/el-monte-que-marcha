@@ -61,7 +61,7 @@ last. Before changing a rule for its balance, check it with a player that looks 
   second of a pair opens: one team opens and closes each round, with a smaller starting hand, and the other plays in
   between. Games saved by earlier versions have them facing each other and go on that way.
 - Starting hands always include trees, so the opener can plant.
-- Tokens travel with a transplanted tree and have no effect on a burnt one.
+- Tokens travel with a transplanted tree and have no effect on a burnt one. Water and pest cannot be played on a burnt tree.
 - A player discards only when no card in hand can be played.
 - Equal points and equal trees is a tie.
 - A saved game outlives the version that wrote it. If the shape of `Game` changes, keep old saves readable;

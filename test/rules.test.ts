@@ -146,6 +146,17 @@ test('fire is kept in hand and never burns the same tree twice', () => {
   assert.deepEqual(legalMoves(burnt), [{ type: 'discard', card: fireCard.id }]);
 });
 
+test('water and pest cannot be played on a burnt tree', () => {
+  const [burnt, alive] = [tree('native', 3, 0, 0, { burnt: true }), tree('native', 2, 1, 0)];
+  for (const type of ['water', 'pest'] as const) {
+    const c = actionCard(type);
+    const p = setUp([burnt, alive], [c]);
+    assert.throws(() => play(p, 0, { type, card: c.id, tree: burnt.card.id }), InvalidMove);
+    assert.deepEqual(legalMoves(p), [{ type, card: c.id, tree: alive.card.id }]);
+    assert.deepEqual(legalMoves(setUp([burnt], [c])), [{ type: 'discard', card: c.id }]);
+  }
+});
+
 const withWeather = (p: Game, card: Weather | null, deck: Weather[] = ['rain'], turnsLeft = 2): Game =>
   ({ ...p, weather: { deck, card, turnsLeft } });
 

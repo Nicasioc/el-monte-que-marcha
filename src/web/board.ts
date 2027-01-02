@@ -11,6 +11,9 @@ const MAX_SCALE = 2;
 const MIN_TAP = 36;
 const COMFORTABLE_TAP = 60;
 
+/** Milliseconds the board takes to glide to a new place, as in the stylesheet. */
+const GLIDE = 300;
+
 export type Board = ReturnType<typeof createBoard>;
 
 /**
@@ -32,6 +35,9 @@ export function createBoard(onTap: (target: string) => void, onShift: () => void
   let v = { x: 0, y: 0, k: 1 };
   /** Room kept free above the trees, in pixels, for what is shown over the board. */
   let topMargin = 0;
+  /** Where the board is on the screen, and where it comes from if it starts to glide there on the next frame. */
+  let drawn = v;
+  let gliding: typeof v | null = null;
   let moved = false;
   let zoomedToTap = false;
   /** Size of the screen area the board was last centred in. */
@@ -40,6 +46,12 @@ export function createBoard(onTap: (target: string) => void, onShift: () => void
 
   const apply = (smooth: boolean) => {
     if (!smooth) onShift();
+    if (!smooth) gliding = null;
+    else if (!gliding) {
+      gliding = drawn;
+      requestAnimationFrame(() => { gliding = null; });
+    }
+    drawn = v;
     g.classList.toggle('soft', smooth);
     svg.classList.toggle('moved', moved);
     floor.classList.toggle('soft', smooth);
@@ -158,6 +170,15 @@ export function createBoard(onTap: (target: string) => void, onShift: () => void
     place({ x, y }: { x: number; y: number }): Rect {
       const o = svg.getBoundingClientRect();
       return { left: o.left + v.x + x * CELL * v.k, top: o.top + v.y + y * CELL * v.k, size: CELL * v.k };
+    },
+    /** The movement that keeps something placed over the board in step with a glide that is just starting. */
+    followGlide(el: Element): Animation | null {
+      if (!gliding) return null;
+      const from = gliding;
+      const s = from.k / v.k;
+      return el.animate([
+        { transform: `translate(${from.x - v.x * s}px, ${from.y - v.y * s}px) scale(${s})` }, { transform: 'none' },
+      ], { duration: GLIDE, easing: 'ease-out' });
     },
     tree: (id: string) => g.querySelector<SVGGElement>(`[data-tree="${id}"]`),
     /** Recentres if one of these spots is out of sight. */

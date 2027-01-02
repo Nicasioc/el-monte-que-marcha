@@ -59,10 +59,6 @@ const BOARD: [label: string, tree: Tree, state: TreeState][] = [
   ['Available to tap', tree('exotic', 2), { eligible: true }],
   ['Available, with tokens', tree('native', 4, tokens), { eligible: true }],
   ['Available, burnt', tree('exotic', 4, { burnt: true }), { eligible: true }],
-  ['Selected', tree('native', 2), { chosen: true }],
-  ['Selected', tree('exotic', 2), { chosen: true }],
-  ['Selected, with tokens', tree('native', 4, tokens), { eligible: true, chosen: true }],
-  ['Selected, burnt', tree('exotic', 4, { burnt: true }), { eligible: true, chosen: true }],
   ['About to be planted', tree('native', 3), { planned: true }],
   ['About to be planted', tree('exotic', 3), { planned: true }],
   ['Faded at the end', tree('native', 4), { faded: true }],
@@ -105,7 +101,6 @@ const planted: Tree[] = PLAN.flatMap((row, y) => row.split(' ').flatMap((spot, x
   ...tree(spot[0] === 'N' ? 'native' : 'exotic', Number(spot[1]), PLAYED[`${x},${y}`]),
   x, y,
 }]));
-
 
 /** The boards that `main.ts` puts inside each `.field`, with the same margin around them as in the game. */
 export const boards: Record<string, { label: string; content: string }> = {
