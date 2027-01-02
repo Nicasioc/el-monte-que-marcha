@@ -1,7 +1,7 @@
 # UX guide
 
 Use it to decide whether something belongs on the screen and how it should look. It applies to everything a player sees:
-marks, texts, buttons, scenery and movement.
+marks, texts, buttons, scenery, movement and sound.
 
 ## Five questions
 
@@ -49,6 +49,15 @@ Color never goes alone: shape, place or text says the same, as the round and spi
 - The ground moves and zooms with the cards. What falls stays still on the screen.
 - Weather is calm: watch it for a minute, not in a screenshot, and the cards are still the first thing you see.
 
+## Sound
+
+- A sound says that something has just happened: a move, a weather that comes up, your turn after the others played, the
+  end, or a tap that did something. What it says is also on the screen.
+- It is heard when the card lands or starts its work, and lasts two seconds at most. Skipping cuts it.
+- Taps are short and quieter than moves, because they repeat. A tap that does nothing is silent.
+- There is no music, no background noise and no voices.
+- The menu mutes it all, and the phone remembers.
+
 ## Texts and buttons
 
 - A text says what the drawing does not. If the drawing has the number, the text leaves it out.
@@ -59,4 +68,5 @@ Color never goes alone: shape, place or text says the same, as the round and spi
 ## Before showing a change
 
 Look at it on a phone and on a computer, with each team playing, without weather and with the lightest and darkest
-grounds (frost and regrowth). If it moves, watch it move.
+grounds (frost and regrowth). If it moves, watch it move. If it sounds, have
+someone listen to it inside a game.

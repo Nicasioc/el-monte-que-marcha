@@ -268,6 +268,11 @@ export function createStage(board: Board) {
   return {
     field,
     clear,
+    /** Milliseconds from the start of `play` until the card lands or starts its work, which is when it is heard. */
+    lands(type: GameEvent['type'], theirs: boolean): number {
+      if (reduced.matches) return 0;
+      return (theirs ? TIME.fromName : TIME.fromHand) * (type === 'planted' ? 0.92 : 0.8);
+    },
     /** Leaves everything as it is for a while, to read what has just happened. */
     pause: (ms: number): Promise<void> => run(() => wait(ms)),
     /** Jumps to the end of what is moving. */
