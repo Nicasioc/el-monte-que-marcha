@@ -9,6 +9,9 @@
   --ink: #1b2a22;
   --native: #dce48f;
   --exotic: #24474b;
+  /* What marks a team over any weather: the line of its forest and the name of who plays. */
+  --native-mark: #f3ff8a;
+  --exotic-mark: #7be3df;
 }
 [data-weather=rain] { --canopy: #0d2c40; --canopy-2: #17506a; --ground: #4b8f86; --accent: #8fe0ff; }
 [data-weather=drought] { --canopy: #4a2b12; --canopy-2: #7a4b1e; --ground: #e0ae5f; --accent: #ffd983; }
@@ -63,7 +66,8 @@ header::after { top: calc(100% - 9px); mask: var(--fringe-native-down) 0 0 / 120
 .score .side p::first-letter { text-transform: uppercase; }
 .score ul { display: flex; flex-wrap: wrap; gap: 0 4px; margin: 3px -6px 0; padding: 0; list-style: none; }
 .score li { max-width: 100%; padding: 1px 6px; border-radius: 6px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; font-weight: 600; line-height: 1.3; }
-.score .active { background: var(--accent); color: var(--ink); }
+.score .active { background: var(--native-mark); color: var(--ink); }
+.score .exotic .active { background: var(--exotic-mark); }
 /* The points, inside a tree of the team. */
 .score .side > b { flex: none; display: grid; place-items: center; width: 58px; height: 58px; margin-block: -2px; background: var(--crown-native) center / contain; font-size: 25px; line-height: 1; text-shadow: 0 0 5px #0d3a1e, 0 0 3px #0d3a1e, 0 2px 0 #0d3a1e; }
 .score .exotic > b { background-image: var(--crown-exotic); color: #0f3436; text-shadow: 0 0 6px #fff, 0 0 4px #fff; }
@@ -80,11 +84,11 @@ header::after { top: calc(100% - 9px); mask: var(--fringe-native-down) 0 0 / 120
 .forest path { fill: none; stroke: #fff; stroke-width: 4; stroke-linecap: square; }
 .forest .casing { stroke: var(--ink); stroke-width: 7; }
 .forest { pointer-events: none; }
-.forest.native path:not(.casing) { stroke: #f3ff8a; }
-.forest.exotic path:not(.casing) { stroke: #7be3df; }
+.forest.native path:not(.casing) { stroke: var(--native-mark); }
+.forest.exotic path:not(.casing) { stroke: var(--exotic-mark); }
 .forest rect { stroke: var(--ink); stroke-width: 4; }
-.forest.native rect { fill: #f3ff8a; }
-.forest.exotic rect { fill: #7be3df; }
+.forest.native rect { fill: var(--native-mark); }
+.forest.exotic rect { fill: var(--exotic-mark); }
 .forest text { fill: var(--ink); font-family: "Baloo 2", system-ui, sans-serif; font-weight: 800; text-anchor: middle; }
 .recap { padding: 0; list-style: none; display: grid; gap: 5px; }
 .recap li { display: flex; align-items: center; gap: 10px; font-size: 15px; line-height: 1.25; }

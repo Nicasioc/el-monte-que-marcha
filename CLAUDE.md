@@ -23,6 +23,12 @@ npm run screenshots # the card gallery on a phone and on a computer, in screensh
 - After touching a drawing, run `npm run screenshots`, look at them and fix what is hard to read before showing them.
   They need Chromium: `npx playwright-core install chromium`, or an existing one in `CHROMIUM_PATH`.
 
+## Changing the screen
+
+Before adding or changing anything a player sees (a mark, a text, a button, a color, a movement), read `docs/ux.md` and
+put each element you touch through its five questions. Fix what fails before showing it. The pull request says what each
+element tells the player. If a decision changes one of the rules, update the guide in the same pull request.
+
 ## Balance
 
 `npm run simulate` compares three kinds of players. Only the last one looks ahead: the others do not show how much it is
@@ -46,6 +52,8 @@ worth to play last. Before changing a rule for its balance, check it with the on
 - The forest that counts for each team is always outlined on the board. A tree about to be planted is faint and already
   inside the line of its team if it adds to that forest. Until a move is confirmed the rest of the board and the score
   stay as they are: only the confirm button tells how the points would change.
+- Each team has one color for what marks it, the same in every weather: the line of its forest and the name of who plays.
+  `--accent` belongs to the weather and never says whose turn it is.
 - `src/web/scene.ts`: the forest around the game, which the weather in play dresses: the ground, what falls from the sky
   and the trees of the cover. Each weather has its palette at the top of `style.css`. The ground moves and zooms with the
   board, so it is a square that repeats without a seam; what falls stays still on the screen.
