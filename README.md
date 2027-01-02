@@ -3,7 +3,8 @@
 A card game for 2 or 4 players: native trees against exotic ones. Each team plants, waters and moves trees to grow the
 strongest forest, and burns the other team's. The game is in Spanish.
 
-**[Play it in the browser](https://nicasioc.github.io/el-monte-que-marcha/)**, passing one phone around.
+**[Play it in the browser](https://nicasioc.github.io/el-monte-que-marcha/)**, alone against bots or passing
+one phone around. With 4 players, one of the bots is on your team.
 
 ## How to play
 

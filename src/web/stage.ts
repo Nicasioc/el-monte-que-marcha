@@ -268,6 +268,8 @@ export function createStage(board: Board) {
   return {
     field,
     clear,
+    /** Leaves everything as it is for a while, to read what has just happened. */
+    pause: (ms: number): Promise<void> => run(() => wait(ms)),
     /** Jumps to the end of what is moving. */
     skip() { for (const a of running) a.finish(); },
     /** Plays a move on the board: the card travels and then does its work. Someone else's takes a little longer. */

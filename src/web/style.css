@@ -103,8 +103,8 @@ header::after { top: calc(100% - 9px); mask: var(--fringe-native-down) 0 0 / 120
 .board > g { transform-origin: 0 0; }
 .board > .soft { transition: transform .3s ease-out; text-decoration: none; }
 .notice {
-  position: absolute; inset: 18px 0 auto; padding: 8px 16px; text-align: center; font-size: 15px;
-  pointer-events: none; text-wrap: balance; background: color-mix(in srgb, var(--canopy) 88%, transparent);
+  position: absolute; inset: 18px 0 auto; padding: 8px 10px; text-align: center; font-size: 15px; line-height: 1.35;
+  pointer-events: none; text-wrap: balance; white-space: pre-line; background: color-mix(in srgb, var(--canopy) 88%, transparent);
 }
 .notice:empty { display: none; }
 .board:not(.moved) ~ .recenter { display: none; }
@@ -175,6 +175,8 @@ header::after { top: calc(100% - 9px); mask: var(--fringe-native-down) 0 0 / 120
 .cards [aria-pressed=true] { color: #fff; font-weight: 600; }
 .cards [aria-pressed=true] svg { transform: translateY(-3px) scale(1.11); box-shadow: 0 8px 14px rgb(10 20 15 / .55); }
 .cards .disabled svg > * { opacity: .4; }
+/* Bots are playing: the hand can be read but not touched. */
+.cards.resting button { opacity: .55; cursor: default; }
 .action .primary { width: 100%; }
 .skip { text-align: center; }
 .action { min-height: 56px; display: grid; align-items: center; text-align: center; }
@@ -230,7 +232,7 @@ fieldset { margin: 0; padding: 0; border: 0; }
 legend { padding: 0 0 6px; font-weight: 600; }
 .count label { display: inline-block; margin-right: 8px; }
 .count input { position: absolute; opacity: 0; }
-.count span { display: grid; place-items: center; width: 64px; height: 48px; border-radius: 8px; background: var(--canopy-2); font-size: 22px; cursor: pointer; }
+.count span { display: grid; place-items: center; min-width: 64px; height: 48px; padding-inline: 14px; border-radius: 8px; background: var(--canopy-2); font-size: 22px; cursor: pointer; }
 .count :checked + span { background: var(--accent); color: var(--ink); }
 .count :focus-visible + span { outline: 3px solid #fff; outline-offset: 2px; }
 .names { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
