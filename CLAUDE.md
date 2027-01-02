@@ -47,13 +47,9 @@ worth to play last. Before changing a rule for its balance, check it with the on
 - `src/session/online.ts`: a `Session` against the server. Connections are cut often, so it comes back by itself and sends
   again the move that did not get there. `protocol.ts` is what both sides tell each other: raise `VERSION` when the
   messages, the rules or the shape of `PlayerView` change, and phones with the old page are asked to reload.
-- `src/server`: the referee of online games, a WebSocket on Neon Functions with the rooms in the Postgres next to it. It
-  checks every move and sends each player only their `PlayerView`. There can be several copies and any of them can stop at
-  any time, so a room is only true in the database: `change` goes up with each write and a write over an older one fails.
-  A copy tells its own players at once and looks every second for what the others wrote, until a room has been quiet for
-  15 minutes: an open page must not use up the free hours of the database. Touching a phone wakes it up. Everything that arrives is untrusted: what is
-  saved is built from the game, never copied from a message, and the limits are at the top of `server.ts` and `store.ts`. There is no lobby and no
-  accounts: the code in the link is the room, and a random key kept in each phone is the seat. `local.ts` is the same
+- `src/server`: the referee of online games, a WebSocket on Neon Functions with the games in the Postgres next to it. It
+  checks every move and sends each player only their `PlayerView`. Read `docs/server.md` before changing it, and keep it
+  up to date: messages, limits, several copies at once, publishing and what to do when it fails. `local.ts` is the same
   server on this computer.
 - `src/bots`: how bots choose. `think.ts` only takes a `PlayerView`: it deals the hidden cards at random in ways that fit
   what was seen, plays those games to the end and keeps the move that wins the most. `model.ts` is a fast copy of the

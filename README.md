@@ -44,3 +44,5 @@ npm install
 npm run dev
 npm run server # only for online games
 ```
+
+[How online games work](docs/server.md) explains the server, where it runs and how it is published.
