@@ -42,6 +42,8 @@ last. Before changing a rule for its balance, check it with a player that looks 
 - The forest that counts for each team is always outlined on the board. A tree about to be planted is faint and already
   inside the line of its team if it adds to that forest. Until a move is confirmed the rest of the board and the score
   stay as they are: only the confirm button tells how the points would change.
+- Each team has one color for what marks it, the same in every weather: the line of its forest and the name of who plays.
+  `--accent` belongs to the weather and never says whose turn it is.
 - `src/web/scene.ts`: the forest around the game, which the weather in play dresses: the ground, what falls from the sky
   and the trees of the cover. Each weather has its palette at the top of `style.css`. The ground moves and zooms with the
   board, so it is a square that repeats without a seam; what falls stays still on the screen.
