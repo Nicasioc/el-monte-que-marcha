@@ -115,3 +115,29 @@ export const handCard = (c: Card, selected: boolean, weather?: Weather | null): 
     ? `${c.team === 'native' ? 'Nativo' : 'Exótico'}<span class="sr-only"> de ${c.value}</span>` : CARD_NAME[c.type];
   return `<button type="button" data-card="${c.id}" aria-pressed="${selected}"${isDisabled(c, weather) ? ' class="disabled"' : ''}>${svg(cardArt(c, weather))}<span>${`${name} ${extra}`.trim()}</span></button>`;
 };
+
+/** The line around the forest that counts for a team, with its points on the top edge. */
+export function forestOutline(team: Team, trees: Tree[], points: number, all: Tree[] = trees): string {
+  const occupied = (t: Tree) => all.some((a) => a.x === t.x && a.y === t.y - 1);
+  if (trees.length === 0) return '';
+  const has = (x: number, y: number) => trees.some((a) => a.x === x && a.y === y);
+  const i = 3;
+  const lines = trees.flatMap(({ x, y }) => {
+    const [l, t, r, b] = [x * CELL, y * CELL, (x + 1) * CELL, (y + 1) * CELL];
+    const [L, R, T, B] = [has(x - 1, y), has(x + 1, y), has(x, y - 1), has(x, y + 1)];
+    const [x0, x1, y0, y1] = [L ? l : l + i, R ? r : r - i, T ? t : t + i, B ? b : b - i];
+    const corner = (dx: number, dy: number, cx: number, cy: number) =>
+      has(x + dx, y) && has(x, y + dy) && !has(x + dx, y + dy) ? `M${cx} ${cy + -dy * i}H${cx - dx * i}V${cy}` : '';
+    return [
+      !T && `M${x0} ${t + i}H${x1}`, !B && `M${x0} ${b - i}H${x1}`, !L && `M${l + i} ${y0}V${y1}`, !R && `M${r - i} ${y0}V${y1}`,
+      corner(-1, -1, l, t), corner(1, -1, r, t), corner(-1, 1, l, b), corner(1, 1, r, b),
+    ].filter(Boolean);
+  }).join('');
+  const top = trees.toSorted((a, b) => Number(occupied(a)) - Number(occupied(b)) || a.y - b.y || a.x - b.x)[0]!;
+  const [cx, cy] = [(top.x + 0.5) * CELL, top.y * CELL];
+  return `<g class="forest ${team}"><path class="casing" d="${lines}"/><path d="${lines}"/><rect x="${cx - 27}" y="${cy - 31}" width="54" height="38" rx="19"/><text x="${cx}" y="${cy - 1}" font-size="32">${points}</text></g>`;
+}
+
+/** Marks a tree someone else touched since the player last looked. */
+export const lastTouched = ({ x, y }: { x: number; y: number }): string =>
+  `<rect class="touched" x="${x * CELL + 3}" y="${y * CELL + 3}" width="94" height="94" rx="4"/>`;

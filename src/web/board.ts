@@ -11,7 +11,7 @@ const MAX_SCALE = 2;
 const MIN_TAP = 36;
 const COMFORTABLE_TAP = 60;
 /** Height of the notice shown over the board. */
-const TOP_MARGIN = 40;
+const TOP_MARGIN = 6;
 
 export type Board = ReturnType<typeof createBoard>;
 

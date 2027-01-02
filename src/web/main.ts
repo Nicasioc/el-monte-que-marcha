@@ -3,13 +3,13 @@ import '@fontsource/archivo/latin-400.css';
 import '@fontsource/archivo/latin-600.css';
 import './style.css';
 import {
-  CONFIG, InvalidMove, TEAMS, computeResult, legalMoves, boardAfter, freeSpots, areNeighbours, lastMoveEvents,
+  CONFIG, InvalidMove, TEAMS, computeResult, legalMoves, boardAfter, freeSpots, areNeighbours, lastMoveEvents, actionPoints,
 } from '../rules/index.ts';
 import type { Card, Tree, Weather, Team, GameEvent, Move, PlayerView } from '../rules/index.ts';
 import { forgetLocal, resumeLocal, startLocal } from '../session/local.ts';
 import type { Session } from '../session/session.ts';
 import { slot } from '../session/storage.ts';
-import { teamCardArt, boardSpot, boardTree, definitions, handCard, planMark, weatherArt, cardBack, svg } from './cards.ts';
+import { forestOutline, lastTouched, cardArt, teamCardArt, boardSpot, boardTree, definitions, handCard, planMark, weatherArt, cardBack, svg } from './cards.ts';
 import { createBoard } from './board.ts';
 import type { Rect } from './board.ts';
 import { createStage } from './stage.ts';
@@ -35,7 +35,7 @@ const WEATHER: Record<Weather, [name: string, effect: string]> = {
 };
 
 // ---------- What this phone remembers ----------
-type Settings = { count: 2 | 4; names: string[]; hideHands: boolean };
+type Settings = { taught?: boolean; count: 2 | 4; names: string[]; hideHands: boolean };
 const settingsSlot = slot<Settings>('settings');
 const settings = ((): Settings => {
   const s = settingsSlot.load();
@@ -162,6 +162,13 @@ function start() {
   const names = settings.names.slice(0, settings.count).map((n, i) => n.trim() || `Jugador ${i + 1}`);
   enter(startLocal(names));
   board.recenter(false);
+  // The first time, the basics come before the first hand.
+  if (!settings.taught) {
+    settings.taught = true;
+    settingsSlot.save(settings);
+    askToQuit(false);
+    rulesDialog.showModal();
+  }
 }
 
 function clearSelection() {
@@ -252,8 +259,8 @@ function draw() {
   }
   stage.clear();
   const after = proposal ? boardAfter(v, proposal) : v.board;
-  app.querySelector('header')!.innerHTML = header(v, after);
-  app.querySelector('.notice')!.textContent = news(v).map((e) => narrate(e, v)).filter(Boolean).join(' ');
+  app.querySelector('header')!.innerHTML = header(v);
+  app.querySelector('.notice')!.textContent = (settings.hideHands && !busy ? [] : news(v)).map((e) => narrate(e, v)).filter(Boolean).join(' ');
   app.querySelector('.hand')!.innerHTML = panel(v);
   // Until it is confirmed, a move is only marked: the trees stay as they are.
   drawBoard(v, proposal?.type === 'tree' ? after : v.board, proposal ? planMarks(proposal, v.board, after) : '');
@@ -271,24 +278,40 @@ function activePlayer(v: PlayerView): number {
   return busy && move && 'player' in move ? move.player : v.turn;
 }
 
-function header(v: PlayerView, trees: Tree[]): string {
-  const { forests } = computeResult(trees);
-  const active = activePlayer(v);
-  return `<ul class="players">${v.players.map((j, i) =>
-    `<li${i === active && v.phase !== 'end' ? ' class="active" aria-current="true"' : ''}><b>${html(j.name)}</b><span>${j.cards} ${j.cards === 1 ? 'carta' : 'cartas'}</span><span class="side ${j.team}">${TEAM_NAME[j.team]}</span></li>`).join('')}</ul>
-    <div class="score">
-      <p class="native"><span>Nativas</span><b>${forests.native.points}</b></p>
-      <p class="exotic"><b>${forests.exotic.points}</b><span>Exóticas</span></p>
-      <p class="deck">${svg(cardBack)}<span>${v.cardsInDeck}<span class="sr-only"> cartas en el mazo</span></span></p>
-      <button class="help" type="button" aria-label="Reglas y opciones">?</button>
-    </div>${v.weather ? weatherBar(v, v.weather) : ''}`;
+function header(v: PlayerView): string {
+  const now = computeResult(v.board).forests;
+    const active = activePlayer(v);
+  const side = (team: Team) => {
+    const names = v.players.map((j, i) => j.team === team
+      ? `<li${i === active && v.phase !== 'end' ? ' class="active" aria-current="true"' : ''}>${html(j.name)}</li>` : '').join('');
+    return `<div class="side ${team}"><div><p>${TEAM_NAME[team]}</p><ul>${names}</ul></div><b>${now[team].points}</b></div>`;
+  };
+  return `<div class="score">${side('native')}${side('exotic')}<button class="help" type="button" aria-label="Reglas y opciones">?</button></div>
+    ${v.weather ? weatherBar(v, v.weather) : ''}`;
 }
 
 function weatherBar(v: PlayerView, { card: c, turnsLeft }: NonNullable<PlayerView['weather']>): string {
   const [name, effect] = c ? WEATHER[c] : ['Sin clima', 'Por ahora no cambia nada.'];
-  const turns = turnsLeft === 1 ? 'Cambia después de este turno' : `Cambia en ${turnsLeft} turnos`;
-  const when = v.phase === 'end' ? '' : turnsToGo(v) <= turnsLeft ? 'Queda hasta el final.' : `${turns}.`;
-  return `<div class="weather">${svg(c ? weatherArt(c) : cardBack)}<p><b>${name}.</b> ${effect} <span>${when}</span></p></div>`;
+  const last = turnsToGo(v) <= turnsLeft;
+  const when = v.phase === 'end' ? '' : last ? 'Hasta el final' : turnsLeft === 1 ? 'Último turno' : `${turnsLeft} turnos más`;
+  return `<div class="weather">${svg(c ? weatherArt(c) : cardBack)}<p><b>${name}.</b> ${effect}</p><span>${when}</span></div>`;
+}
+
+/** What the others did since this player last played, which they may not have seen. */
+function missed(v: PlayerView): GameEvent[] {
+  const mine = v.events.findLastIndex((e) => 'player' in e && e.player === v.me);
+  return v.events.slice(mine + 1).filter((e) => e.type !== 'end');
+}
+
+const EVENT_ART: Partial<Record<GameEvent['type'], string>> = { water: 'water', pest: 'pest', fire: 'fire', transplant: 'transplant' };
+function recap(v: PlayerView): string {
+  const items = missed(v).map((e) => {
+    const tree = e.type === 'planted' ? v.board.find((a) => a.card.id === e.card)!.card : null;
+    const kind = EVENT_ART[e.type] as 'water' | undefined;
+    const art = e.type === 'weather' ? weatherArt(e.weather) : tree ? cardArt(tree) : kind ? cardArt({ id: '', type: kind }) : cardBack;
+    return `<li>${svg(art)}<span>${html(narrate(e, v))}</span></li>`;
+  });
+  return items.length ? `<ul class="recap">${items.join('')}</ul>` : '';
 }
 
 /** The last move, with the one before it if they were the two cards of the same turn: the other player has to know both. */
@@ -333,14 +356,22 @@ function panel(v: PlayerView): string {
   }
   const name = html(v.players[v.me]!.name);
   if (covered) {
-    return `<h2>Le toca a ${name}</h2><p>Pasale el teléfono. Nadie más tiene que mirar.</p>
-      <div class="buttons"><button class="primary" data-action="reveal">Ver mis cartas</button></div>`;
+    return `<h2>Pasale el teléfono a ${name}</h2>${recap(v) || '<p>Nadie más tiene que mirar.</p>'}
+      <div class="buttons"><button class="primary" data-action="reveal">Soy ${name}, ver mis cartas</button></div>`;
   }
-  return `<div class="turn"><h2>${name}</h2><p class="team ${v.myTeam}">Sos de las ${TEAM_NAME[v.myTeam]}</p></div>
+  return `<div class="turn"><h2>${name}</h2><p class="team ${v.myTeam}">${TEAM_NAME[v.myTeam]}</p><p class="left">${turnsToGo(v) === 1 ? 'Último turno' : `Faltan ${turnsToGo(v)} turnos`}</p></div>
     <div class="cards" style="--n:${v.myHand.length > 4 ? 5 : 4}">${inOrder(v).map((c) => handCard(c, c.id === card, v.weather?.card)).join('')}</div>
     <div class="action">${proposal
-      ? `<button class="primary" data-action="confirm">${proposal.type === 'fire' && proposal.other ? 'Quemar los dos' : MOVE_LABEL[proposal.type]}</button>`
+      ? `<button class="primary" data-action="confirm">${proposal.type === 'fire' && proposal.other ? 'Quemar los dos' : MOVE_LABEL[proposal.type]}<small>${outcome(v, proposal)}</small></button>`
       : `<p>${busy ? 'Tocá la mesa para adelantar.' : hint(v)}</p>`}</div>`;
+}
+
+/** What the chosen move does to the score. */
+function outcome(v: PlayerView, move: Move): string {
+  const [now, then] = [computeResult(v.board).forests, computeResult(boardAfter(v, move)).forests];
+  const changes = TEAMS.filter((t) => now[t].points !== then[t].points)
+    .map((t) => `${TEAM_NAME[t]} ${now[t].points} → ${then[t].points}`);
+  return changes.join(', ') || 'El puntaje no cambia';
 }
 
 /** Trees go first, from the weakest to the strongest, and then the actions. */
@@ -366,16 +397,16 @@ function hint(v: PlayerView): string {
   const c = v.myHand.find((m) => m.id === card);
   switch (c?.type) {
     case undefined: return askForCard(v);
-    case 'tree': return 'Tocá un lugar libre en la mesa.';
-    case 'water': return v.weather?.card === 'drought' ? 'Con sequía el riego no suma. Podés jugarlo igual o elegir otra carta.' : 'Tocá el árbol que querés regar.';
-    case 'pest': return 'Tocá el árbol que querés debilitar.';
+    case 'tree': return '<b>Plantar.</b> Si toca a otros de tu equipo, suman juntos. Tocá un lugar libre.';
+    case 'water': return v.weather?.card === 'drought' ? 'Con sequía el riego no suma. Podés jugarlo igual o elegir otra carta.' : `<b>Riego.</b> Un árbol gana ${actionPoints('water', v.weather?.card)}. Tocá cuál.`;
+    case 'pest': return `<b>Plaga.</b> Un árbol pierde ${actionPoints('pest', v.weather?.card)}. Tocá cuál.`;
     case 'fire':
-      if (v.weather?.card !== 'drought') return 'Tocá el árbol que querés quemar.';
+      if (v.weather?.card !== 'drought') return '<b>Incendio.</b> El árbol vale 0 y corta el monte. Tocá cuál.';
       return marked.length ? 'Ahora tocá el vecino que también se quema.' : 'Con sequía se queman dos. Tocá el primero.';
     case 'transplant':
       if (v.weather?.card === 'mud') return 'Con barro no se puede trasplantar. Elegí otra carta.';
       if (v.board.length < 2) return 'Todavía no hay dos árboles para cambiar. Elegí otra carta.';
-      return marked.length ? 'Ahora tocá uno de sus vecinos.' : 'Tocá el primer árbol que querés mover.';
+      return marked.length ? 'Ahora tocá uno de sus vecinos.' : '<b>Trasplante.</b> Dos vecinos cambian de lugar. Tocá el primero.';
   }
 }
 
@@ -432,10 +463,33 @@ function drawBoard(v: PlayerView, trees: Tree[], marks: string) {
   // The margin is always there, so the board does not jump when a card is selected.
   const xs = v.board.length ? v.board.map((a) => a.x) : [0];
   const ys = v.board.length ? v.board.map((a) => a.y) : [0];
-  board.draw(spots + cards + marks, {
+  const { forests } = computeResult(trees);
+  const outlines = trees.length > 0 ? TEAMS.map((t) => forestOutline(t, trees.filter((a) => forests[t].trees.includes(a.card.id)), forests[t].points, trees)).join('') : '';
+  const touched = covered && !busy ? missed(v).flatMap(treesIn) : [];
+  const halos = trees.filter((a) => touched.includes(a.card.id)).map(lastTouched).join('');
+  board.draw(spots + cards + (covered && !busy ? halos : outlines) + marks, {
     x0: Math.min(...xs) - 1, x1: Math.max(...xs) + 1, y0: Math.min(...ys) - 1, y1: Math.max(...ys) + 1,
   });
 }
+
+// ---------- How to play ----------
+function teach() {
+  const tree = (team: Team, value: number, x: number, y: number, more: Partial<Tree> = {}): Tree =>
+    ({ card: { id: `${team}-${x}-${y}`, type: 'tree', team, value }, x, y, waterings: 0, pests: 0, burnt: false, ...more });
+  const table = (trees: Tree[], extra = '') => {
+    const { forests } = computeResult(trees);
+    const lines = TEAMS.map((t) => forestOutline(t, trees.filter((a) => forests[t].trees.includes(a.card.id)), forests[t].points, trees)).join('');
+    return `<div class="table"><svg viewBox="-15 -45 330 260" aria-hidden="true">${extra}${trees.map((a) => boardTree(a)).join('')}${lines}</svg></div>`;
+  };
+  const own = [tree('native', 3, 0, 0), tree('native', 2, 0, 1), tree('exotic', 4, 1, 0), tree('native', 1, 2, 1)];
+  const actions = (['water', 'pest', 'transplant', 'fire'] as const).map((type) => svg(cardArt({ id: '', type }))).join('');
+  document.querySelector('#lesson')!.innerHTML = [
+    [table(own), '<b>Armá el monte más fuerte.</b> Los árboles de tu equipo que se tocan de costado suman juntos. Solo cuenta el mejor monte de cada equipo, el que está marcado.'],
+    [table(own.slice(0, 3), (boardSpot({ x: 1, y: 1 }) + boardSpot({ x: 2, y: 0 })).replace(/ data-target="[^"]*" role="button" tabindex="0"/g, '')), '<b>Plantá al lado de otro árbol.</b> Elegí una carta, tocá un lugar libre y confirmá.'],
+    [`<div class="four">${actions}</div>`, '<b>O jugá una acción.</b> Regá los tuyos, o debilitá, mové y quemá los del otro equipo.'],
+  ].map(([art, text]) => `<li>${art}<p>${text}</p></li>`).join('');
+}
+teach();
 
 // ---------- Home screen ----------
 function drawHome() {
