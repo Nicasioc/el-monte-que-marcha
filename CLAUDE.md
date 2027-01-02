@@ -67,6 +67,8 @@ worth to play last. Before changing a rule for its balance, check it with the on
 - `src/web/scene.ts`: the forest around the game, which the weather in play dresses: the ground, what falls from the sky
   and the trees of the cover. Each weather has its palette at the top of `style.css`. The ground moves and zooms with the
   board, so it is a square that repeats without a seam; what falls stays still on the screen.
+- `src/web/sound.ts`: every sound, one file each in `src/web/sounds`, whose `SOURCES.md` says where it comes from. Only add
+  CC0 recordings or ones made here: the repository is public, and other licenses do not let the files be given away.
 - `src/gallery`: a page with every card in every state at three sizes, for development only: `gallery.html` under
   `npm run dev`. It draws with the same functions as the board, in `src/web/cards.ts`. A test fails if a card is missing.
 - `.github/workflows/pages.yml`: checks every pull request and publishes `main`: the server to Neon, with the secret

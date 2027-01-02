@@ -17,6 +17,7 @@ import { createBoard } from './board.ts';
 import type { Rect } from './board.ts';
 import { cover, scene } from './scene.ts';
 import { createStage } from './stage.ts';
+import { createSound, type Sound } from './sound.ts';
 import { sinceLastTurn, stepsBetween } from './steps.ts';
 
 const app = document.querySelector<HTMLDivElement>('#app')!;
@@ -44,7 +45,7 @@ const WEATHER: Record<Weather, [name: string, effect: string]> = {
 // ---------- What this phone remembers ----------
 type Mode = 'bots' | 'phone' | 'online';
 /** `solo` is how earlier versions saved whether the rivals were bots. */
-type Settings = { taught?: boolean; solo?: boolean; mode?: Mode; count: 2 | 4; names: string[]; hideHands: boolean };
+type Settings = { muted?: boolean; taught?: boolean; solo?: boolean; mode?: Mode; count: 2 | 4; names: string[]; hideHands: boolean };
 const settingsSlot = slot<Settings>('settings');
 const settings = ((): Settings => {
   const s = settingsSlot.load();
@@ -85,8 +86,15 @@ const hidesHands = () => !!session?.shared && settings.hideHands;
 const waiting = (v: PlayerView) => v.phase === 'play' && v.turn !== v.me;
 
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
-const board = createBoard(tap, () => stage.skip());
+const sound = createSound(!settings.muted);
+const board = createBoard(tap, skip);
 const stage = createStage(board);
+
+/** Jumps to the end of what is being shown. */
+function skip() {
+  sound.stop();
+  stage.skip();
+}
 
 /** Moves the screen to a game, or to the home screen without one. */
 function enter(next: Session | null) {
@@ -110,6 +118,9 @@ function update(next: PlayerView) {
 
 async function showQueue() {
   const showing = session;
+  // On a shared phone nobody waits: the turn comes with the phone.
+  const waited = () => !!view && !session?.shared && waiting(view);
+  let called = false;
   busy = true;
   for (let change; (change = queue.shift());) {
     // Bots do not wait for whoever is in the menu or reading the rules, but what they did does.
@@ -117,10 +128,13 @@ async function showQueue() {
       await new Promise((resolve) => open!.addEventListener('close', resolve, { once: true }));
     }
     if (session !== showing) return;
+    const before = waited();
     await show(change.next, change.mine);
     if (session !== showing) return;
+    called = before && !waited() && change.next.phase === 'play';
   }
   busy = false;
+  if (called) sound.play('turn');
   // At the end, drawing again would cut the last animation short.
   if (view?.phase !== 'end') draw();
 }
@@ -144,6 +158,7 @@ async function show(next: PlayerView, mine: boolean) {
       const [name, effect] = WEATHER[event.weather];
       const place = squareOf('.weather svg');
       drawScene(step.view);
+      sound.play(event.weather, 300);
       await stage.turnOver(weatherArt(event.weather), { name, effect }, place, place);
     }
     if (session !== showing) return;
@@ -156,10 +171,14 @@ async function show(next: PlayerView, mine: boolean) {
     draw();
     board.zoomBack();
     if (event.type === 'end') {
+      const { winner } = next.result!;
+      sound.play(session?.shared || winner === 'tie' || winner === next.myTeam ? 'win' : 'lose', 300);
       stage.finale(TEAMS.map((e) => next.result!.forests[e].trees), next.board.map((a) => a.card.id));
     } else if (event.type !== 'weather') {
       board.bringIntoView(view.board.filter((a) => treesIn(event).includes(a.card.id)));
       const start = from ?? squareOf(`.players li:nth-child(${event.player + 1})`);
+      const heard = MOVE_SOUND[event.type];
+      if (heard) sound.play(heard, stage.lands(event.type, !mine));
       await stage.play(event, before, view.board, start, !mine, view.weather?.card);
       if (session !== showing) return;
       if (!mine && !session?.shared) await stage.pause(BOT_PAUSE);
@@ -170,6 +189,10 @@ async function show(next: PlayerView, mine: boolean) {
     }
   }
 }
+
+/** A discard is not heard: nothing happens on the board. */
+const MOVE_SOUND: Partial<Record<GameEvent['type'], Sound>> =
+  { planted: 'plant', water: 'water', pest: 'pest', fire: 'fire', transplant: 'transplant' };
 
 const treesIn = (e: GameEvent): string[] => {
   switch (e.type) {
@@ -237,6 +260,7 @@ async function confirmMove() {
 function selectCard(id: string) {
   if (busy || confirming || !view || waiting(view)) return;
   const another = card !== id;
+  sound.touch(another ? 'pick' : 'unpick');
   clearSelection();
   if (another) {
     card = id;
@@ -247,8 +271,14 @@ function selectCard(id: string) {
   draw();
 }
 
-/** A tap on a free spot (`x,y`) or on a tree (its id). */
+/** A tap on a free spot (`x,y`) or on a tree (its id). It is only heard if it changes the move. */
 function tap(target: string) {
+  const before = JSON.stringify([proposal, marked]);
+  mark(target);
+  if (JSON.stringify([proposal, marked]) !== before) sound.touch('mark');
+}
+
+function mark(target: string) {
   if (!view || busy || confirming || covered || view.phase === 'end') return;
   const possible = legalMoves(view);
 
@@ -620,10 +650,10 @@ app.addEventListener('input', (e) => {
 app.addEventListener('pointerdown', (e) => {
   if (!busy || !(e.target as Element).closest('.field')) return;
   e.stopPropagation();
-  stage.skip();
+  skip();
 }, { capture: true });
 document.addEventListener('keydown', (e) => {
-  if (busy && e.key === 'Escape') stage.skip();
+  if (busy && e.key === 'Escape') skip();
 });
 app.addEventListener('submit', (e) => {
   e.preventDefault();
@@ -658,6 +688,23 @@ app.addEventListener('click', (e) => {
 });
 // The menu closes with whatever is chosen, and with a tap outside: its buttons cover it whole.
 menuDialog.addEventListener('click', () => menuDialog.close());
+const soundButton = document.querySelector('#menu-sound')!;
+const nameSoundButton = () => { soundButton.textContent = sound.on ? 'Silenciar' : 'Activar el sonido'; };
+nameSoundButton();
+soundButton.addEventListener('click', () => {
+  sound.on = !sound.on;
+  sound.touch('tap');
+  settings.muted = !sound.on;
+  settingsSlot.save(settings);
+  nameSoundButton();
+});
+// Buttons and options. Cards have a sound of their own, and a disabled button never gets here.
+document.addEventListener('click', (e) => {
+  if ((e.target as Element).closest('button:not([data-card], #menu-sound), summary')) sound.touch('tap');
+}, { capture: true });
+document.addEventListener('change', (e) => {
+  if ((e.target as Element).matches('[type=radio], [type=checkbox]')) sound.touch('tap');
+});
 document.querySelector('#menu-rules')!.addEventListener('click', () => rulesDialog.showModal());
 // Quitting deletes the game, or leaves the others waiting, so it is asked first.
 document.querySelector('#menu-quit')!.addEventListener('click', () => {
