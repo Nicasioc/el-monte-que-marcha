@@ -16,7 +16,7 @@ const actionCard = (type: 'water' | 'pest' | 'transplant' | 'fire'): Card => ({ 
 /** Hand-made 2-player game; player 0 is in turn. `deck` belongs to player 1, who draws next: its last card is the top one. */
 function setUp(board: Tree[], hand0: Card[], deck: Card[] = [], hand1: Card[] = [actionCard('water')]): Game {
   return {
-    phase: 'play', turn: 0, weather: null, board, events: [], result: null, rng: 1,
+    phase: 'play', turn: 0, weather: null, board, events: [], result: null,
     players: [
       { name: 'Ana', team: 'native', hand: hand0, deck: [] },
       { name: 'Beto', team: 'exotic', hand: hand1, deck },
@@ -281,14 +281,14 @@ test('on equal points the forest with more trees wins; otherwise it is a tie', (
   assert.equal(computeResult([tree('native', 3, 0, 0), tree('native', 1, 1, 0), ...two]).winner, 'tie');
 });
 
-test('the view does not leak hands, decks or the rng', () => {
+test('the view does not leak hands or decks', () => {
   const p = createGame(['a', 'b', 'c', 'd'], 7);
   const v = viewFor(p, 0);
   const text = JSON.stringify(v);
   for (const j of p.players.slice(1)) for (const c of j.hand) assert.ok(!text.includes(c.id));
   for (const c of p.players.flatMap((j) => j.deck)) assert.ok(!text.includes(c.id));
   assert.deepEqual(v.players.map((j) => j.team), p.players.map((j) => j.team));
-  assert.ok(!('rng' in v) && v.players.every((j) => !('deck' in j)));
+  assert.ok(v.players.every((j) => !('deck' in j)));
 });
 
 test('500 random games with 2 and 4 players end with every card played', () => {

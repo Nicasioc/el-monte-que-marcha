@@ -1,4 +1,5 @@
-import { shuffle, nextRandom } from './random.ts';
+import { seeded, shuffle } from './random.ts';
+import type { Dice } from './random.ts';
 import { CONFIG } from './config.ts';
 import { computeResult, areNeighbours } from './scoring.ts';
 import { TEAMS } from './types.ts';
@@ -24,15 +25,15 @@ export function createDeck(): Card[] {
 }
 
 /** Gives every player the same number of trees of their team and of actions: a starting hand, and a deck to draw from. */
-function deal(teams: Team[], opener: number, rng: number): { shares: { hand: Card[]; deck: Card[] }[]; rng: number } {
+function deal(teams: Team[], opener: number, dice: Dice): { hand: Card[]; deck: Card[] }[] {
   const cards = createDeck();
-  rng = shuffle(cards, rng);
+  shuffle(cards, dice);
   const actions = cards.filter((c) => c.type !== 'tree');
   const trees = (team: Team) => cards.filter((c) => c.type === 'tree' && c.team === team);
   const pools = { native: trees('native'), exotic: trees('exotic') };
   const treesEach = (CONFIG.values.length * TEAMS.length) / teams.length;
   const actionsEach = actions.length / teams.length;
-  const shares = teams.map((team, i) => {
+  return teams.map((team, i) => {
     const { duel, table } = CONFIG;
     const opens = team === teams[opener];
     const startingHand = teams.length === 4 ? (opens ? table.outerHand : table.innerHand) : opens ? duel.openerHand : duel.secondHand;
@@ -40,26 +41,28 @@ function deal(teams: Team[], opener: number, rng: number): { shares: { hand: Car
     const ownActions = actions.splice(0, actionsEach);
     const hand = [...ownTrees.splice(0, startingHand.trees), ...ownActions.splice(0, startingHand.actions)];
     const deck = [...ownTrees, ...ownActions];
-    rng = shuffle(deck, rng);
+    shuffle(deck, dice);
     return { hand, deck };
   });
-  return { shares, rng };
 }
 
-export function createGame(names: string[], seed: number): Game {
+/** A seed always deals the same game. Where someone could gain by guessing the deal, it takes dice with no seed. */
+export function createGame(names: string[], seed: number | Dice): Game {
   if (names.length !== 2 && names.length !== 4) {
     throw new InvalidMove('The game is for 2 or 4 players.');
   }
-  const first = nextRandom(seed | 0);
-  const second = nextRandom(first.state);
+  const dice = typeof seed === 'number' ? seeded(seed) : seed;
+  const first = dice();
+  const second = dice();
   // With 4 players teammates sit side by side: the first two against the last two. The second of a pair opens, so the
   // other team plays the two turns in between and the opener's teammate closes the round.
   const seats = names.length / 2;
-  const opener = Math.floor(second.value * 2) * seats + seats - 1;
-  const teams = names.map((_, i) => TEAMS[(Math.floor(i / seats) + Math.floor(first.value * 2)) % 2]!);
-  const { shares, rng } = deal(teams, opener, second.state);
+  const opener = Math.floor(second * 2) * seats + seats - 1;
+  const teams = names.map((_, i) => TEAMS[(Math.floor(i / seats) + Math.floor(first * 2)) % 2]!);
+  const shares = deal(teams, opener, dice);
 
   const weathers: Weather[] = [...CONFIG.weather.cards];
+  shuffle(weathers, dice);
   const p: Game = {
     phase: 'play',
     players: names.map((name, i) => ({ name, team: teams[i]!, ...shares[i]! })),
@@ -69,7 +72,6 @@ export function createGame(names: string[], seed: number): Game {
     board: [],
     events: [],
     result: null,
-    rng: shuffle(weathers, rng),
   };
   startTurn(p);
   return p;

@@ -14,7 +14,7 @@ export type Request =
   | { type: 'play'; move: Move; at: string }
   | { type: 'again' };
 
-export type Refusal = 'missing' | 'full' | 'version' | 'illegal';
+export type Refusal = 'missing' | 'full' | 'busy' | 'version' | 'illegal';
 export type Reply =
   | { type: 'waiting'; names: string[]; count: number }
   | { type: 'view'; view: PlayerView; at: string }

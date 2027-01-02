@@ -699,6 +699,7 @@ function join(code: string, name: string, count?: 2 | 4) {
       const [text, button] = {
         missing: ['Esa partida ya no existe. Pedí un link nuevo.', '<button type="button" class="primary" data-online="leave">Volver al inicio</button>'],
         full: ['Ya están todos los jugadores.', '<button type="button" class="primary" data-online="leave">Volver al inicio</button>'],
+        busy: ['Se crearon demasiadas partidas. Probá de nuevo en un rato.', '<button type="button" class="primary" data-online="leave">Volver al inicio</button>'],
         version: ['Hay una versión nueva del juego.', '<button type="button" class="primary" data-online="reload">Recargar</button>'],
       }[reason]!;
       ask(`<h2>No se puede entrar</h2><p>${text}</p><div class="buttons">${button}</div>`);

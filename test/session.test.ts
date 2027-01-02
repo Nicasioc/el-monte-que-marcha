@@ -37,7 +37,7 @@ test('a session plays whole games without showing any secret', async () => {
         // The full game is only in the store: compare it with what the screen got.
         const game = store.load()!;
         assert.equal(v.me, game.turn);
-        assert.ok(!('rng' in v) && !(v.weather && 'deck' in v.weather));
+        assert.ok(!(v.weather && 'deck' in v.weather));
         const hidden = game.players.flatMap((j, i) => [...j.deck, ...(i === v.me ? [] : j.hand)]);
         const text = JSON.stringify(v);
         for (const c of hidden) assert.ok(!text.includes(`"id":"${c.id}"`), `${c.id} is visible`);

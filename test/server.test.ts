@@ -32,7 +32,7 @@ async function phone(copy: number, hello: { code: string; key?: string; name?: s
   const key = hello.key ?? newSecret();
   send({ type: 'enter', version: VERSION, name: 'Ana', ...hello, key });
   return {
-    key, send, replies,
+    key, send, replies, socket,
     close: () => socket.close(),
     async until<T extends Reply>(found: (r: Reply) => r is T): Promise<T> {
       for (;;) {
@@ -113,4 +113,50 @@ test('a move out of turn or with a card of someone else changes nothing', { time
 test('links to nothing and older phones are refused', { timeout: 20000 }, async () => {
   assert.equal((await (await phone(0, { code: newSecret() })).until(isRefused)).reason, 'missing');
   assert.equal((await (await phone(0, { code: newSecret(), count: 2, version: VERSION - 1 })).until(isRefused)).reason, 'version');
+});
+
+test('a name cannot hide characters nor break the game', { timeout: 20000 }, async () => {
+  const names: [string, string][] = [['\u202eana\u0000', 'ana'], ['12345678901😀x', '12345678901😀'], ['<b>x</b>', '<b>x</b>'], [' \u200b ', 'Jugador 1']];
+  for (const [name, clean] of names) {
+    const waiting = await (await phone(0, { code: newSecret(), count: 2, name }))
+      .until((r): r is Reply & { type: 'waiting' } => r.type === 'waiting');
+    assert.deepEqual(waiting.names, [clean]);
+  }
+});
+
+test('messages that make no sense close the connection, and the game goes on', { timeout: 20000 }, async () => {
+  const code = newSecret();
+  const ana = await phone(0, { code, count: 2 });
+  await ana.until((r): r is Reply => r.type === 'waiting');
+  const beto = await phone(1, { code });
+  const { at } = await beto.until(isView);
+  const odd = [
+    'null', '7', '[]', '{', '{"type":"play"}', JSON.stringify({ type: 'enter', version: VERSION, code: "' or 1=1 --", key: newSecret() }),
+    JSON.stringify({ type: 'enter', version: VERSION, code: { $ne: 1 }, key: newSecret() }), 'x'.repeat(5000),
+  ];
+  for (const message of odd) {
+    const socket = new WebSocket(servers[0]!);
+    await once(socket, 'open');
+    socket.send(message);
+    await once(socket, 'close');
+  }
+  // From inside a game, moves that are not moves are only refused.
+  for (const move of [null, {}, { type: '__proto__', card: 'x' }, { type: 'tree', card: 'constructor', x: '0', y: 0 }]) {
+    for (const player of [ana, beto]) {
+      player.replies.length = 0;
+      player.send({ type: 'play', move: move as never, at });
+      assert.equal((await player.until(isRefused)).reason, 'illegal');
+      assert.equal((await player.until(isView)).at, at);
+    }
+  }
+});
+
+test('a connection that sends without stopping is closed', { timeout: 20000 }, async () => {
+  const code = newSecret();
+  const ana = await phone(0, { code, count: 2 });
+  await ana.until((r): r is Reply => r.type === 'waiting');
+  const closed = once(ana.socket, 'close');
+  for (let i = 0; i < 200; i++) ana.send({ type: 'again' });
+  await closed;
+  assert.equal((await (await phone(1, { code, key: ana.key })).until((r): r is Reply => r.type === 'waiting')).type, 'waiting');
 });
