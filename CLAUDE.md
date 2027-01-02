@@ -23,6 +23,12 @@ npm run screenshots # the card gallery on a phone and on a computer, in screensh
 - After touching a drawing, run `npm run screenshots`, look at them and fix what is hard to read before showing them.
   They need Chromium: `npx playwright-core install chromium`, or an existing one in `CHROMIUM_PATH`.
 
+## Changing the screen
+
+Before adding or changing anything a player sees (a mark, a text, a button, a color, a movement), read `docs/ux.md` and
+put each element you touch through its five questions. Fix what fails before showing it. The pull request says what each
+element tells the player. If a decision changes one of the rules, update the guide in the same pull request.
+
 ## Balance
 
 `npm run simulate` takes the best immediate move and never looks ahead, so it does not show how much it is worth to play
