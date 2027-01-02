@@ -61,6 +61,8 @@ Color never goes alone: shape, place or text says the same, as the round and spi
   moves and never changes with the game: nobody has to wonder what it means.
 - There is no other background noise and no voices.
 - The menu takes out the music alone or mutes it all, and the phone remembers. Nothing is heard with the game hidden.
+- Wherever the music plays there is a way to mute it in sight: the home screen has its own button, a speaker that is
+  crossed out when muted.
 
 ## Texts and buttons
 
