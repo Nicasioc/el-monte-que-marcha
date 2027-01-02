@@ -45,7 +45,7 @@ const WEATHER: Record<Weather, [name: string, effect: string]> = {
 // ---------- What this phone remembers ----------
 type Mode = 'bots' | 'phone' | 'online';
 /** `solo` is how earlier versions saved whether the rivals were bots. */
-type Settings = { muted?: boolean; taught?: boolean; solo?: boolean; mode?: Mode; count: 2 | 4; names: string[]; hideHands: boolean };
+type Settings = { muted?: boolean; noMusic?: boolean; taught?: boolean; solo?: boolean; mode?: Mode; count: 2 | 4; names: string[]; hideHands: boolean };
 const settingsSlot = slot<Settings>('settings');
 const settings = ((): Settings => {
   const s = settingsSlot.load();
@@ -86,7 +86,7 @@ const hidesHands = () => !!session?.shared && settings.hideHands;
 const waiting = (v: PlayerView) => v.phase === 'play' && v.turn !== v.me;
 
 const reduced = matchMedia('(prefers-reduced-motion: reduce)');
-const sound = createSound(!settings.muted);
+const sound = createSound(!settings.muted, !settings.noMusic);
 const board = createBoard(tap, skip);
 const stage = createStage(board);
 
@@ -689,14 +689,26 @@ app.addEventListener('click', (e) => {
 // The menu closes with whatever is chosen, and with a tap outside: its buttons cover it whole.
 menuDialog.addEventListener('click', () => menuDialog.close());
 const soundButton = document.querySelector('#menu-sound')!;
-const nameSoundButton = () => { soundButton.textContent = sound.on ? 'Silenciar' : 'Activar el sonido'; };
-nameSoundButton();
+const musicButton = document.querySelector<HTMLButtonElement>('#menu-music')!;
+const nameSoundButtons = () => {
+  soundButton.textContent = sound.on ? 'Silenciar' : 'Activar el sonido';
+  musicButton.textContent = sound.music ? 'Sacar la música' : 'Poner música';
+  // With everything muted it would do nothing.
+  musicButton.hidden = !sound.on;
+};
+nameSoundButtons();
+musicButton.addEventListener('click', () => {
+  sound.music = !sound.music;
+  settings.noMusic = !sound.music;
+  settingsSlot.save(settings);
+  nameSoundButtons();
+});
 soundButton.addEventListener('click', () => {
   sound.on = !sound.on;
   sound.touch('tap');
   settings.muted = !sound.on;
   settingsSlot.save(settings);
-  nameSoundButton();
+  nameSoundButtons();
 });
 // Buttons and options. Cards have a sound of their own, and a disabled button never gets here.
 document.addEventListener('click', (e) => {

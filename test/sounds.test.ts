@@ -13,7 +13,7 @@ test('every sound the game plays has a file, and the other way round', () => {
     assert.notEqual(start, -1);
     return [...text.slice(start, text.indexOf(';', start)).matchAll(/'(\w+)'/g)].map((m) => m[1]!);
   };
-  assert.deepEqual([...names(code, 'export type Sound ='), ...names(types, 'export type Weather =')].sort(), files);
+  assert.deepEqual([...names(code, 'export type Sound ='), ...names(types, 'export type Weather ='), 'music'].sort(), files);
 });
 
 test('every sound says where it comes from', () => {

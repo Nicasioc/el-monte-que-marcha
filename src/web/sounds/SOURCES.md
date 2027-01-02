@@ -6,6 +6,7 @@ npm package [`game-sound-effects`](https://www.npmjs.com/package/game-sound-effe
 
 | File | Made from |
 | --- | --- |
+| `music` | written and mixed for this game, see below |
 | `plant` | `impact-sounds/footstep_grass_003`, `opengameart/leaves-3` |
 | `water` | `opengameart/sprinkle-1` |
 | `pest` | `opengameart/eat-2` |
@@ -25,3 +26,6 @@ npm package [`game-sound-effects`](https://www.npmjs.com/package/game-sound-effe
 | `hail` | `interface-sounds/glass_002`, `glass_005`, `glass_006` |
 | `dew` | `freesound/drip-4` |
 | `regrowth` | `opengameart/leaves-5` |
+
+The music is played with recordings of a piano and a cello from
+[VSCO 2 Community Edition](https://github.com/sgossner/VSCO-2-CE), by Sam Gossner, also CC0.
